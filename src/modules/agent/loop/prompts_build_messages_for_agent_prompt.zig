@@ -587,24 +587,22 @@ fn convertMcpToolsToAgentTools(
             while (prop_it.next()) |kv| {
                 const prop_name = kv.key_ptr.*;
                 const prop_val = kv.value_ptr.*;
-                const type_str: []const u8 = if (prop_val == .object)
-                    if (prop_val.object.get("type")) |tv|
-                        switch (tv) {
-                            .string => |s| s,
-                            else => "string",
-                        }
-                    else
-                        "string"
+                    // A JSON-Schema property entry is always an object; a keyword is not an argument.
+                if (prop_val != .object) continue;
+                // Past the guard, `prop_val` is the property's own schema object.
+                const prop_obj = prop_val.object;
+                const type_str: []const u8 = if (prop_obj.get("type")) |tv|
+                    switch (tv) {
+                        .string => |s| s,
+                        else => "string",
+                    }
                 else
                     "string";
-                const desc_str: []const u8 = if (prop_val == .object)
-                    if (prop_val.object.get("description")) |dv|
-                        switch (dv) {
-                            .string => |s| s,
-                            else => "",
-                        }
-                    else
-                        ""
+                const desc_str: []const u8 = if (prop_obj.get("description")) |dv|
+                    switch (dv) {
+                        .string => |s| s,
+                        else => "",
+                    }
                 else
                     "";
                 try properties.append(allocator, .{
@@ -615,7 +613,10 @@ fn convertMcpToolsToAgentTools(
             }
         }
 
-        // The mcp_types.McpTool.inputSchema struct has a `required` field — pull it if present.
+        // `required` tells the model which arguments it MUST send. Dropping it is what makes a call look complete to the model and come back as an `invalid argument` schema error.
+        if (t.inputSchema.required) |names| {
+            for (names) |n| try required.append(allocator, try allocator.dupe(u8, n));
+        }
 
         out.append(allocator, .{
             .type = "function",
@@ -1634,6 +1635,59 @@ test "convertMcpToolsToAgentTools: names are mcp_<server>_<tool> (agent sees the
     try testing.expectEqualStrings("Search the knowledge graph", result[0].function.description);
     try testing.expectEqual(@as(usize, 1), result[0].function.parameters.properties.len);
     try testing.expectEqualStrings("question", result[0].function.parameters.properties[0].name);
+}
+
+test "convertMcpToolsToAgentTools relays the real wire schema: property names plus required" {
+    // End to end from the WIRE: the tools/list body a real server answers, through the HTTP parser, into the AgentTool the model is handed.
+    const body =
+        \\{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"issue_show","description":"Show one issue","inputSchema":{"type":"object","properties":{"company":{"type":"string","description":"Company slug"},"number":{"type":"integer"}},"required":["company","number"]}}]}}
+    ;
+    const mcp_tools = try mcp_http.parseToolsList(testing.allocator, body);
+    defer mcp_http.freeToolsList(testing.allocator, mcp_tools);
+
+    const result = try convertMcpToolsToAgentTools(testing.allocator, mcp_tools, "fokus");
+    defer {
+        for (result) |*t| {
+            testing.allocator.free(t.function.name);
+            testing.allocator.free(t.function.description);
+            for (t.function.parameters.properties) |*p| {
+                testing.allocator.free(p.name);
+                testing.allocator.free(p.type);
+                testing.allocator.free(p.description);
+            }
+            if (t.function.parameters.properties.len > 0) testing.allocator.free(t.function.parameters.properties);
+            for (t.function.parameters.required) |name| testing.allocator.free(name);
+            if (t.function.parameters.required.len > 0) testing.allocator.free(t.function.parameters.required);
+        }
+        testing.allocator.free(result);
+    }
+
+    try testing.expectEqual(@as(usize, 1), result.len);
+    try testing.expectEqualStrings("mcp_fokus_issue_show", result[0].function.name);
+
+    const params = result[0].function.parameters;
+        // The model sends what it is shown: the declared arguments, never a JSON-Schema keyword.
+    try testing.expectEqual(@as(usize, 2), params.properties.len);
+    var saw_company = false;
+    var saw_number = false;
+    for (params.properties) |p| {
+        try testing.expect(!std.mem.eql(u8, p.name, "type"));
+        try testing.expect(!std.mem.eql(u8, p.name, "properties"));
+        try testing.expect(!std.mem.eql(u8, p.name, "required"));
+        if (std.mem.eql(u8, p.name, "company")) {
+            saw_company = true;
+            try testing.expectEqualStrings("string", p.type);
+            try testing.expectEqualStrings("Company slug", p.description);
+        }
+        if (std.mem.eql(u8, p.name, "number")) saw_number = true;
+    }
+    try testing.expect(saw_company);
+    try testing.expect(saw_number);
+
+    // The required list is the server's, in its order.
+    try testing.expectEqual(@as(usize, 2), params.required.len);
+    try testing.expectEqualStrings("company", params.required[0]);
+    try testing.expectEqualStrings("number", params.required[1]);
 }
 
 test "fetchToolsFromServerStdio: empty command returns MCPServerCommandNotFound (no spawn)" {

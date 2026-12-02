@@ -78,6 +78,7 @@ pub fn dispatchHeadless(
         .workspace_items => |a| try runWorkspaceItems(allocator, io, environment, a, log_file, db_request),
         .mcp_oauth => |a| try runMcpOAuth(allocator, io, environment, a, log_file, db_request),
         .mcp_add => |a| try runMcpAdd(allocator, io, environment, a, log_file, db_request),
+        .mcp_tools => |a| try runMcpTools(allocator, io, environment, a, log_file, db_request),
         .compaction => |a| try runCompaction(allocator, io, environment, a, log_file, db_request),
         .agents => |a| try runAgents(allocator, io, environment, a),
     }
@@ -529,6 +530,37 @@ fn runMcpAdd(
 
     const ok = std.mem.indexOf(u8, output, "\"success\":true") != null;
     backend.finish(if (ok) 0 else 1);
+}
+
+/// Boot the backend, print the `tools/list` schema the model is shown for each MCP tool, tear down.
+fn runMcpTools(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    environment: *const std.process.Environ.Map,
+    a: headless.args.McpToolsArgs,
+    log_file: ?[]const u8,
+    db_request: db_target.Request,
+) !void {
+    var backend: headless.boot.Backend = undefined;
+    headless.boot.boot(&backend, allocator, io, environment, .{ .log_file = log_file, .db_request = db_request }) catch |err| {
+        std.log.err("headless: boot failed: {s}", .{@errorName(err)});
+        std.process.exit(1);
+    };
+
+    const out = headless.mcp.toolsList(allocator, &backend, a) catch |err| {
+        switch (err) {
+            error.NoMcpServers => std.log.err("headless: no MCP servers are configured", .{}),
+            else => std.log.err("headless: mcp-tools failed: {s}", .{@errorName(err)}),
+        }
+        backend.finish(1);
+    };
+    defer allocator.free(out);
+
+    // One write: the JSON plus its terminating newline, so stdout is exactly one line.
+    const payload = std.mem.concat(allocator, u8, &.{ out, "\n" }) catch out;
+    defer if (payload.ptr != out.ptr) allocator.free(payload);
+    try writeStdout(io, payload);
+    backend.finish(0);
 }
 
 /// Boot the backend, run one compaction, print its JSON, tear down.

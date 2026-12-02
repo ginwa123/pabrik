@@ -73,6 +73,7 @@ const agent_document_tools_content_test = @import("agent_document_tools_content_
 const headless_usage_test = @import("headless_usage_test.zig");
 const headless_agents_test = @import("headless_agents_test.zig");
 const headless_memories_test = @import("headless_memories_test.zig");
+const headless_mcp_tools_test = @import("headless_mcp_tools_test.zig");
 const headless_mcp_oauth_test = @import("headless_mcp_oauth_test.zig");
 const headless_group_test = @import("headless_group_test.zig");
 const headless_compaction_test = @import("headless_compaction_test.zig");
@@ -243,6 +244,7 @@ pub const suites = .{
     headless_usage_test,
     headless_agents_test,
     headless_memories_test,
+    headless_mcp_tools_test,
     headless_mcp_oauth_test,
     headless_group_test,
     headless_compaction_test,
