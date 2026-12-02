@@ -43,6 +43,8 @@ pub const Command = union(enum) {
     mcp_oauth: args.McpOAuthArgs,
     /// Register an MCP server through the agent tool's own path.
     mcp_add: args.McpAddArgs,
+    /// Print the `tools/list` schema the model is shown, for one MCP server or all of them.
+    mcp_tools: args.McpToolsArgs,
     /// Compact one session through the `compaction` agent tool's path.
     compaction: args.CompactionArgs,
     /// The configured agents, and the one a call would actually use.
@@ -68,6 +70,7 @@ pub fn parseCommand(argv: []const []const u8) args.ParseError!Command {
         .workspace_items => |a| .{ .workspace_items = a },
         .mcp_oauth => |a| .{ .mcp_oauth = a },
         .mcp_add => |a| .{ .mcp_add = a },
+        .mcp_tools => |a| .{ .mcp_tools = a },
         .compaction => |a| .{ .compaction = a },
         .agents => |a| .{ .agents = a },
         .help => .help,

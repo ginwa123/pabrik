@@ -508,8 +508,8 @@ pub fn listTools(allocator: std.mem.Allocator, client: *HttpClient) ![]mcp_types
     return parseToolsList(allocator, json_text) catch &[_]mcp_types.McpTool{};
 }
 
-/// Internal: parse a tools/list response body into a McpTool slice.
-fn parseToolsList(allocator: std.mem.Allocator, body: []const u8) ![]mcp_types.McpTool {
+    /// Parse a `tools/list` body into a `McpTool` slice owned by `allocator`; public so a test can drive it.
+pub fn parseToolsList(allocator: std.mem.Allocator, body: []const u8) ![]mcp_types.McpTool {
     var parse_arena = std.heap.ArenaAllocator.init(allocator);
     defer parse_arena.deinit();
 
@@ -552,23 +552,125 @@ fn parseToolsList(allocator: std.mem.Allocator, body: []const u8) ![]mcp_types.M
             .string => |s| s,
             else => continue,
         };
-        const schema_v = tool_obj.get("inputSchema") orelse continue;
+        const schema_v: std.json.Value = tool_obj.get("inputSchema") orelse .{ .null = {} };
+            // Take the property MAP out of the document, deep-copied: `parse_arena` dies before this returns.
+        var required_names: std.ArrayList([]const u8) = .empty;
+        defer required_names.deinit(allocator);
+        if (mcp_types.requiredOf(schema_v)) |names| {
+            for (names) |n| {
+                switch (n) {
+                    .string => |s| try required_names.append(allocator, try allocator.dupe(u8, s)),
+                    else => {},
+                }
+            }
+        }
         out[i] = .{
             .name = try allocator.dupe(u8, name),
             .description = try allocator.dupe(u8, description),
             .inputSchema = .{
                 .type = "object",
-                .properties = schema_v,
-                .required = null,
+                .properties = try mcp_types.dupeValue(allocator, mcp_types.propertiesOf(schema_v)),
+                .required = if (required_names.items.len == 0) null else try required_names.toOwnedSlice(allocator),
             },
         };
     }
     return out;
 }
 
-// SECTION F — Tests
+/// Free a `parseToolsList` result and everything it owns, so a `testing.allocator` test can assert the parse costs exactly what it returns and holds nothing after `free`.
+pub fn freeToolsList(allocator: std.mem.Allocator, tools: []mcp_types.McpTool) void {
+    for (tools) |tool| {
+        allocator.free(tool.name);
+        allocator.free(tool.description);
+        freeSchemaValue(allocator, tool.inputSchema.properties);
+        if (tool.inputSchema.required) |names| {
+            for (names) |name| allocator.free(name);
+            allocator.free(names);
+        }
+    }
+    allocator.free(tools);
+}
+
+/// Free a value built by `mcp_types.dupeValue`.
+fn freeSchemaValue(allocator: std.mem.Allocator, value: std.json.Value) void {
+    switch (value) {
+        .null, .bool, .integer, .float => {},
+        .number_string => |s| allocator.free(s),
+        .string => |s| allocator.free(s),
+        .array => |arr_in| {
+            // The payload is captured by value, and `deinit` needs a mutable receiver.
+            var arr = arr_in;
+            for (arr.items) |item| freeSchemaValue(allocator, item);
+            arr.deinit();
+        },
+        .object => |obj_in| {
+            var obj = obj_in;
+            var it = obj.iterator();
+            while (it.next()) |kv| {
+                allocator.free(kv.key_ptr.*);
+                freeSchemaValue(allocator, kv.value_ptr.*);
+            }
+            obj.deinit(allocator);
+        },
+    }
+}
 
 const testing = std.testing;
+
+// ── parseToolsList: wire → McpTool schema (the shape the agent is later shown) ──
+
+/// One tool whose `inputSchema` uses every keyword a real MCP server sends.
+const tools_list_body =
+    \\{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"issue_show","description":"Show one issue","inputSchema":{"type":"object","properties":{"company":{"type":"string","description":"Company slug"},"project":{"type":"number"},"number":{"type":"integer"}},"required":["company","number"]}}]}}
+;
+
+test "parseToolsList exposes real argument names, not the JSON-Schema keywords" {
+    const tools = try parseToolsList(testing.allocator, tools_list_body);
+    defer freeToolsList(testing.allocator, tools);
+
+    try testing.expectEqual(@as(usize, 1), tools.len);
+    const props = tools[0].inputSchema.properties;
+    try testing.expect(props == .object);
+
+    // Exactly the three arguments the server accepts — the agent sends what it is shown, and anything else comes back as `invalid argument: <name>`.
+    try testing.expectEqual(@as(usize, 3), props.object.count());
+    try testing.expect(props.object.get("company") != null);
+    try testing.expect(props.object.get("project") != null);
+    try testing.expect(props.object.get("number") != null);
+
+    // The document's own keywords must NOT survive as arguments.
+    try testing.expect(props.object.get("type") == null);
+    try testing.expect(props.object.get("properties") == null);
+    try testing.expect(props.object.get("required") == null);
+
+    // The per-property schema travels with the property, descriptions included.
+    const company = props.object.get("company").?.object;
+    try testing.expectEqualStrings("string", company.get("type").?.string);
+    try testing.expectEqualStrings("Company slug", company.get("description").?.string);
+}
+
+test "parseToolsList keeps the required list the server declared" {
+    const tools = try parseToolsList(testing.allocator, tools_list_body);
+    defer freeToolsList(testing.allocator, tools);
+
+    const required = tools[0].inputSchema.required orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(usize, 2), required.len);
+    try testing.expectEqualStrings("company", required[0]);
+    try testing.expectEqualStrings("number", required[1]);
+}
+
+test "parseToolsList survives a tool with no inputSchema at all" {
+    const body =
+        \\{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"print_exit","description":"Quit"}]}}
+    ;
+    const tools = try parseToolsList(testing.allocator, body);
+    defer freeToolsList(testing.allocator, tools);
+
+    try testing.expectEqual(@as(usize, 1), tools.len);
+    // No properties and no required list, rather than a crash or the keywords.
+    try testing.expect(tools[0].inputSchema.properties == .null);
+    try testing.expect(tools[0].inputSchema.required == null);
+}
 
 // ── Mock line reader for SSE parser tests ──────────────────────────────
 
@@ -591,7 +693,7 @@ const MockLineReader = struct {
 const testing_allocator = testing.allocator;
 
 test "readSseEvent: single data-only event" {
-    var reader = MockLineReader{ .lines = &.{ "data: hello" } };
+    var reader = MockLineReader{ .lines = &.{"data: hello"} };
     const ev = (try readSseEvent(testing_allocator, &reader)) orelse unreachable;
     defer {
         testing_allocator.free(ev.event);
@@ -681,11 +783,13 @@ test "readSseEvent: id field captured" {
 
 test "readSseEvent: blank line mid-stream resets to a new event" {
     // Two events in one stream: first carries "first", second carries "second".
-    var reader = MockLineReader{ .lines = &.{
-        "data: first",
-        "", // event boundary
-        "data: second",
-    } };
+    var reader = MockLineReader{
+        .lines = &.{
+            "data: first",
+            "", // event boundary
+            "data: second",
+        },
+    };
     const ev1 = (try readSseEvent(testing_allocator, &reader)) orelse unreachable;
     defer {
         testing_allocator.free(ev1.event);
@@ -705,7 +809,7 @@ test "readSseEvent: blank line mid-stream resets to a new event" {
 
 test "readSseEvent: case-insensitive field names" {
     // Per SSE spec, field names are case-insensitive.
-    var reader = MockLineReader{ .lines = &.{ "DATA: upper" } };
+    var reader = MockLineReader{ .lines = &.{"DATA: upper"} };
     const ev = (try readSseEvent(testing_allocator, &reader)) orelse unreachable;
     defer {
         testing_allocator.free(ev.event);

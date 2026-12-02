@@ -25,6 +25,12 @@ pub const SessionsArgs = struct {
     limit: u32 = 20,
 };
 
+/// `pabrik headless mcp-tools` — the `tools/list` schema the model is shown for each MCP tool.
+pub const McpToolsArgs = struct {
+    /// Only this server's tools; empty means every configured server.
+    server: []const u8 = "",
+};
+
 /// `pabrik headless mcp-add` — the agent tool's own input shape.
 pub const McpAddArgs = struct {
     session_id: []const u8,
@@ -365,6 +371,8 @@ pub const HELP_TEXT = "pabrik headless — run the pabrik backend with no HTTP s
     "  pabrik headless mcp-add [flags]           Register an MCP server via the agent tool's path\n" ++
     "      flags: --session <id> --name <n> --transport stdio|http\n" ++
     "             --command <c> --args a,b --url <u>\n" ++
+    "  pabrik headless mcp-tools [flags]         Print the tools/list schema the model is shown\n" ++
+    "      flags: --server <name>                 (default: every configured server)\n" ++
     "  pabrik headless help                      Show this help\n" ++
     "\n" ++
     "Flags for `run`:\n" ++
@@ -393,6 +401,7 @@ pub const Outcome = union(enum) {
     workspace_items: WorkspaceItemsArgs,
     mcp_oauth: McpOAuthArgs,
     mcp_add: McpAddArgs,
+    mcp_tools: McpToolsArgs,
     compaction: CompactionArgs,
     help,
     /// Nothing parsed; `failure` says why.
@@ -425,6 +434,7 @@ pub fn parse(argv: []const []const u8) ParseError!Outcome {
     if (std.mem.eql(u8, verb, "workspace-items")) return try parseWorkspaceItems(rest);
     if (std.mem.eql(u8, verb, "mcp-oauth")) return try parseMcpOAuth(rest);
     if (std.mem.eql(u8, verb, "mcp-add")) return try parseMcpAdd(rest);
+    if (std.mem.eql(u8, verb, "mcp-tools")) return try parseMcpTools(rest);
     if (std.mem.eql(u8, verb, "compaction")) return try parseCompaction(rest);
 
     return .{ .invalid = .{ .kind = .unknown_subcommand, .value = verb } };
@@ -485,6 +495,25 @@ fn parseMcpAdd(argv: []const []const u8) ParseError!Outcome {
         .args = try arg_list.toOwnedSlice(std.heap.page_allocator),
         .url = url,
     } };
+}
+
+/// `mcp-tools [--server <name>]`: one optional flag, no positional words.
+fn parseMcpTools(argv: []const []const u8) ParseError!Outcome {
+    var server: []const u8 = "";
+
+    var i: usize = 0;
+    while (i < argv.len) : (i += 1) {
+        const flag = argv[i];
+        if (std.mem.eql(u8, flag, "--server")) {
+            i += 1;
+            if (i >= argv.len) return fail(.{ .kind = .missing_value, .value = flag });
+            server = argv[i];
+        } else {
+            return fail(.{ .kind = .unknown_subcommand, .value = flag });
+        }
+    }
+
+    return .{ .mcp_tools = .{ .server = server } };
 }
 
 /// `compaction <session_id> [--force]`: one positional id, one flag.

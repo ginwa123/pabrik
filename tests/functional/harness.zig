@@ -1301,7 +1301,7 @@ fn getEnvOrEmpty(gpa: Allocator, name: []const u8) ![]u8 {
 }
 
 /// The current process's environment as a `Map` view we can read from.
-fn currentEnviron() std.process.Environ {
+pub fn currentEnviron() std.process.Environ {
     if (builtin.is_test) return std.testing.environ;
     return std.process.Environ{ .block = .global };
 }

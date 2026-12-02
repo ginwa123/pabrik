@@ -156,11 +156,60 @@ pub const McpTool = struct {
     inputSchema: InputSchema,
 };
 
+    /// `properties` holds the property MAP, never the schema document that wraps it.
 pub const InputSchema = struct {
     type: []const u8 = "object",
-    properties: std.json.Value,
+    properties: std.json.Value = .{ .null = {} },
     required: ?[]const []const u8 = null,
 };
+
+/// The property map of an `inputSchema` DOCUMENT, or `.null` when `schema` is not an object. Wire it here and store the result in `InputSchema.properties`, which expects the map itself.
+pub fn propertiesOf(schema: std.json.Value) std.json.Value {
+    const doc = switch (schema) {
+        .object => |obj| obj,
+        else => return .{ .null = {} },
+    };
+    const props = doc.get("properties") orelse return .{ .null = {} };
+    return switch (props) {
+        .object => props,
+        else => .{ .null = {} },
+    };
+}
+
+/// The `required` names of an `inputSchema` DOCUMENT, or null when it declares none.
+pub fn requiredOf(schema: std.json.Value) ?[]const std.json.Value {
+    const doc = switch (schema) {
+        .object => |obj| obj,
+        else => return null,
+    };
+    const req = doc.get("required") orelse return null;
+    return switch (req) {
+        .array => |arr| arr.items,
+        else => null,
+    };
+}
+
+    /// Deep-copy `value` onto `allocator` so it outlives the parse buffer it came from.
+pub fn dupeValue(allocator: std.mem.Allocator, value: std.json.Value) !std.json.Value {
+    return switch (value) {
+        .null, .bool, .integer, .float => value,
+        .number_string => |s| .{ .number_string = try allocator.dupe(u8, s) },
+        .string => |s| .{ .string = try allocator.dupe(u8, s) },
+        .array => |arr| blk: {
+            var out: std.json.Array = .init(allocator);
+            for (arr.items) |item| try out.append(try dupeValue(allocator, item));
+            break :blk .{ .array = out };
+        },
+        .object => |obj| blk: {
+            var out = try std.json.ObjectMap.init(allocator, &.{}, &.{});
+            var it = obj.iterator();
+            while (it.next()) |kv| {
+                try out.put(allocator, try allocator.dupe(u8, kv.key_ptr.*), try dupeValue(allocator, kv.value_ptr.*));
+            }
+            break :blk .{ .object = out };
+        },
+    };
+}
 
 /// MCP Tools list response
 pub const ListToolsResult = struct {
