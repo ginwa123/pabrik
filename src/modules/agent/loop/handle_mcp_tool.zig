@@ -16,6 +16,8 @@ const mcp_session_scope = @import("mcp_session_scope.zig");
 const guest_mcp = @import("guest_mcp.zig");
 const workspace_vm = @import("workspace_vm.zig");
 
+const mcp_arguments = @import("mcp_arguments.zig");
+
 /// Session identity that owns a `tools/call`, so the Stop button can reach the lease wait and the transport reads/writes.
 pub const CancelSession = struct {
     db: *database.Db,
@@ -71,6 +73,45 @@ const session_cancel = struct {
         latched = false;
     }
 };
+
+/// The arguments to send: the model's own, or an owned copy whose strings match the declared types.
+const PreparedArguments = struct {
+    json: []const u8,
+    owned: ?[]u8 = null,
+
+    fn deinit(self: PreparedArguments, allocator: std.mem.Allocator) void {
+        if (self.owned) |o| allocator.free(o);
+    }
+};
+
+/// Coerce `arguments_json` to the types the tool declared, falling back to the model's bytes.
+fn prepareArguments(
+    allocator: std.mem.Allocator,
+    logger: *logger_mod.Logger,
+    tool_name: []const u8,
+    arguments_json: []const u8,
+) PreparedArguments {
+    const unchanged = PreparedArguments{ .json = arguments_json };
+    // No singleton (guest VM, unit test) means no declared types: forward exactly what the model sent.
+    const di = pabrik_mod.getSingleton() catch return unchanged;
+    const tools = di.getMcpToolsCached(allocator) orelse return unchanged;
+    defer pabrik_mod.app.freeAgentTools(allocator, tools);
+
+    const properties = blk: {
+        for (tools) |tool| {
+            if (std.mem.eql(u8, tool.function.name, tool_name)) break :blk tool.function.parameters.properties;
+        }
+        return unchanged;
+    };
+
+    const coerced = mcp_arguments.coerceArguments(allocator, arguments_json, properties) catch |err| {
+        logger.warnFmt("[MCP] argument coercion skipped: {s}", .{@errorName(err)});
+        return unchanged;
+    };
+    const done = coerced orelse return unchanged;
+    logger.infoFmt("[MCP] coerced {d} argument(s) of '{s}' to the declared types", .{ done.changed, tool_name });
+    return .{ .json = done.json, .owned = done.json };
+}
 
 /// Handle an MCP tool call by forwarding it to the MCP server IMPORTANT: This function allocates directly from parent_allocator to avoid nested arena issues that …
 pub fn handle_mcp_tool_run(
@@ -140,10 +181,13 @@ pub fn handle_mcp_tool_run(
     }
 
     // Transport dispatch: stdio (command) or HTTP (url). stdio takes precedence when both are present (the parser already rejects that combo, but the runtime is …
+    const prepared = prepareArguments(allocator, logger, tool_call.function.name, tool_call.function.arguments);
+    defer prepared.deinit(allocator);
+
     if (server_obj.get("command")) |_| {
         // 60s default per-call budget for tools/call (vs 30s for tools/list — mid-loop tool calls can legitimately take longer because the work itself is unbounded).
         const deadline_ns: u64 = 60 * std.time.ns_per_s;
-        return callViaSpawnedServer(allocator, logger, server_name, actual_tool_name, tool_call.function.arguments, server_obj, deadline_ns, opts);
+        return callViaSpawnedServer(allocator, logger, server_name, actual_tool_name, prepared.json, server_obj, deadline_ns, opts);
     }
 
     const url_value = server_obj.get("url") orelse {
@@ -199,7 +243,7 @@ pub fn handle_mcp_tool_run(
     };
 
     // Send the request. callTool returns the raw JSON-RPC response body (the SSE parser inside the client has already extracted the final event's data: field if the …
-    const response_body = http_client.callTool(actual_tool_name, tool_call.function.arguments) catch |err| {
+    const response_body = http_client.callTool(actual_tool_name, prepared.json) catch |err| {
         logger.errFmt("MCP HTTP call failed: {s}", .{@errorName(err)});
         return error.FailedToCallMCPServer;
     };

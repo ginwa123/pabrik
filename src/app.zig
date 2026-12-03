@@ -676,7 +676,7 @@ pub fn freeAgentTool(allocator: std.mem.Allocator, tool: tool_models.AgentTool) 
 }
 
 /// Free a whole cached slice.
-fn freeAgentTools(allocator: std.mem.Allocator, list: []tool_models.AgentTool) void {
+pub fn freeAgentTools(allocator: std.mem.Allocator, list: []tool_models.AgentTool) void {
     for (list) |t| freeAgentTool(allocator, t);
     allocator.free(list);
 }

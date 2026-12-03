@@ -278,6 +278,8 @@ pub const agentic_loop_mod = @import("modules/agent/loop/workflow.zig");
 pub const session_lock = @import("modules/agent/loop/session_lock.zig");
 // Boot durability: restart the turns a previous process left mid-flight.
 pub const resume_workers_on_boot = @import("modules/agent/loop/resume_workers_on_boot.zig");
+/// The MCP `tools/call` path, so `pabrik headless mcp-call` dispatches exactly what a turn does.
+pub const handle_mcp_tool = @import("modules/agent/loop/handle_mcp_tool.zig");
 /// The turn-prompt builder. Exposed so `pabrik headless mcp-tools` runs the SAME MCP `tools/list` pass a real turn runs, and prints the schema the model is shown.
 pub const agent_prompts = @import("modules/agent/loop/prompts_build_messages_for_agent_prompt.zig");
 

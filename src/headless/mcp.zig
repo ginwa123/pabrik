@@ -123,6 +123,68 @@ pub fn toolsList(
     }, .{});
 }
 
+/// `pabrik headless mcp-call`: one `tools/call` through the dispatch a real turn uses.
+pub fn callTool(
+    allocator: std.mem.Allocator,
+    backend: *boot_mod.Backend,
+    a: args.McpCallArgs,
+) ![]u8 {
+    const servers = backend.llm_config_ptr.mcpServers() orelse return error.NoMcpServers;
+
+    // A turn warms the fetch-once cache before it calls anything, and the coercion reads the declared types out of that cache; prime it so this verb dispatches exactly like a turn.
+    try primeMcpToolCache(allocator, servers);
+
+    // The same `mcp_<server>_<tool>` name the agent's tool list carries, so dispatch cannot split it differently than a turn would.
+    const tool_name = try std.fmt.allocPrint(allocator, "mcp_{s}_{s}", .{ a.server, a.tool });
+    defer allocator.free(tool_name);
+
+    // A turn runs on an arena, and the HTTP transport hands back memory its own client owns; the verb reproduces that by giving the dispatch an arena and copying the answer out of it.
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const turn = arena_state.allocator();
+
+    const tool_call = pabrikcore.agent.ToolCall{
+        .id = "headless-mcp-call",
+        .function = .{ .name = tool_name, .arguments = a.arguments },
+    };
+    const raw = try pabrikcore.handle_mcp_tool.handle_mcp_tool_run(
+        turn,
+        backend.logger,
+        tool_call,
+        backend.llm_config_ptr,
+        .{},
+    );
+    const text = try allocator.dupe(u8, raw);
+    defer allocator.free(text);
+
+    // `ok` is the agent's own contract: an MCP error comes back as text, not as an error type.
+    return std.json.Stringify.valueAlloc(allocator, CallReport{
+        .server = a.server,
+        .tool = a.tool,
+        .arguments = a.arguments,
+        .ok = std.mem.indexOf(u8, text, "invalid argument") == null,
+        .result = text,
+    }, .{});
+}
+
+const CallReport = struct {
+    server: []const u8,
+    tool: []const u8,
+    /// The arguments exactly as the caller supplied them, before any coercion.
+    arguments: []const u8,
+    /// False when the server answered with its own `invalid argument` complaint.
+    ok: bool,
+    result: []const u8,
+};
+
+/// Publish the `tools/list` pass into the fetch-once cache the dispatch reads its types from.
+fn primeMcpToolCache(allocator: std.mem.Allocator, servers: std.json.Value) !void {
+    const di = pabrikcore.getSingleton() catch return;
+    const fetched = (try pabrikcore.agent_prompts.buildMCPToolsRun(allocator, servers, null, .{})) orelse return;
+    // Never freed through `freeAgentTools`: this list carries the literals `buildMCPToolsRun` uses for `type`/`system_prompt`, and the cache stores its own duped copy. The process exits next.
+    di.storeMcpToolsCache(fetched, fetched.len > 0);
+}
+
 /// Whether `name` (`mcp_<server>_<tool>`) belongs to `server` — the same split `handle_mcp_tool` dispatches on: the segment between the first two underscores.
 fn belongsToServer(name: []const u8, server: []const u8) bool {
     if (!std.mem.startsWith(u8, name, "mcp_")) return false;

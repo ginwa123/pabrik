@@ -25,6 +25,16 @@ pub const SessionsArgs = struct {
     limit: u32 = 20,
 };
 
+/// `pabrik headless mcp-call` — one `tools/call` through the SAME dispatch a turn uses.
+pub const McpCallArgs = struct {
+    /// The configured server name, e.g. `fokus`.
+    server: []const u8,
+    /// The tool name the server advertises, e.g. `issue_show`.
+    tool: []const u8,
+    /// The `arguments` object as JSON; empty means `{}`.
+    arguments: []const u8 = "{}",
+};
+
 /// `pabrik headless mcp-tools` — the `tools/list` schema the model is shown for each MCP tool.
 pub const McpToolsArgs = struct {
     /// Only this server's tools; empty means every configured server.
@@ -373,6 +383,8 @@ pub const HELP_TEXT = "pabrik headless — run the pabrik backend with no HTTP s
     "             --command <c> --args a,b --url <u>\n" ++
     "  pabrik headless mcp-tools [flags]         Print the tools/list schema the model is shown\n" ++
     "      flags: --server <name>                 (default: every configured server)\n" ++
+    "  pabrik headless mcp-call [flags]          Call one MCP tool through the agent's own dispatch\n" ++
+    "      flags: --server <name> --tool <tool> [--arguments <json>]\n" ++
     "  pabrik headless help                      Show this help\n" ++
     "\n" ++
     "Flags for `run`:\n" ++
@@ -402,6 +414,7 @@ pub const Outcome = union(enum) {
     mcp_oauth: McpOAuthArgs,
     mcp_add: McpAddArgs,
     mcp_tools: McpToolsArgs,
+    mcp_call: McpCallArgs,
     compaction: CompactionArgs,
     help,
     /// Nothing parsed; `failure` says why.
@@ -435,6 +448,7 @@ pub fn parse(argv: []const []const u8) ParseError!Outcome {
     if (std.mem.eql(u8, verb, "mcp-oauth")) return try parseMcpOAuth(rest);
     if (std.mem.eql(u8, verb, "mcp-add")) return try parseMcpAdd(rest);
     if (std.mem.eql(u8, verb, "mcp-tools")) return try parseMcpTools(rest);
+    if (std.mem.eql(u8, verb, "mcp-call")) return try parseMcpCall(rest);
     if (std.mem.eql(u8, verb, "compaction")) return try parseCompaction(rest);
 
     return .{ .invalid = .{ .kind = .unknown_subcommand, .value = verb } };
@@ -495,6 +509,33 @@ fn parseMcpAdd(argv: []const []const u8) ParseError!Outcome {
         .args = try arg_list.toOwnedSlice(std.heap.page_allocator),
         .url = url,
     } };
+}
+
+/// `mcp-call --server <name> --tool <tool> [--arguments <json>]`.
+fn parseMcpCall(argv: []const []const u8) ParseError!Outcome {
+    var server: []const u8 = "";
+    var tool: []const u8 = "";
+    var arguments: []const u8 = "{}";
+
+    var i: usize = 0;
+    while (i < argv.len) : (i += 1) {
+        const flag = argv[i];
+        i += 1;
+        const value = if (i < argv.len) argv[i] else return fail(.{ .kind = .missing_value, .value = flag });
+        if (std.mem.eql(u8, flag, "--server")) {
+            server = value;
+        } else if (std.mem.eql(u8, flag, "--tool")) {
+            tool = value;
+        } else if (std.mem.eql(u8, flag, "--arguments")) {
+            arguments = value;
+        } else {
+            return fail(.{ .kind = .unknown_subcommand, .value = flag });
+        }
+    }
+
+    if (server.len == 0) return fail(.{ .kind = .unknown_subcommand, .value = "--server" });
+    if (tool.len == 0) return fail(.{ .kind = .unknown_subcommand, .value = "--tool" });
+    return .{ .mcp_call = .{ .server = server, .tool = tool, .arguments = arguments } };
 }
 
 /// `mcp-tools [--server <name>]`: one optional flag, no positional words.
