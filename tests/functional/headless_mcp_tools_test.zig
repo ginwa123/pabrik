@@ -19,7 +19,7 @@ const Run = struct {
     }
 };
 
-    /// Spawn the real binary in an isolated `$HOME`; `runPabrikCommand` races `wait`.
+/// Spawn the real binary in an isolated `$HOME`; `runPabrikCommand` races `wait`.
 fn run(home: []const u8, argv: []const []const u8) !Run {
     const bin = harness.resolvePabrikBin(io, gpa) catch |err| switch (err) {
         error.BinaryNotFound => return error.SkipZigTest,
@@ -125,4 +125,23 @@ test "headless mcp-tools is documented in the usage text" {
     try testing.expectEqual(@as(?u8, 0), r.code);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "headless mcp-tools") != null);
     try testing.expect(std.mem.indexOf(u8, r.stdout, "--server <name>") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "headless mcp-call") != null);
+    try testing.expect(std.mem.indexOf(u8, r.stdout, "--tool <tool>") != null);
+}
+
+test "headless mcp-call refuses to guess the tool it should call" {
+    if (builtin.os.tag == .windows) return error.SkipZigTest;
+    const home = try setupHome();
+    defer freeHome(home);
+
+    // `--server` without `--tool` (and vice versa) is reported as a usage error, never as a call.
+    for ([_][]const []const u8{
+        &.{ "headless", "mcp-call", "--server", "fokus" },
+        &.{ "headless", "mcp-call", "--tool", "issue_update" },
+    }) |argv| {
+        var r = try run(home, argv);
+        defer r.deinit();
+        try testing.expectEqual(@as(usize, 0), r.stdout.len);
+        try testing.expect(std.mem.indexOf(u8, r.stderr, "unknown subcommand or flag") != null);
+    }
 }
