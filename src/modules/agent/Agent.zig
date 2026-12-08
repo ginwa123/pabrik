@@ -270,6 +270,10 @@ const JsonMessage = struct {
         } else if (self.content_parts) |parts| {
             try stringify.objectField("content");
             try stringify.write(parts);
+        } else if (std.mem.eql(u8, self.role, "tool")) {
+            // OpenAI requires `content` on a tool message: a dropped key becomes a null tool output once a gateway re-serializes the body.
+            try stringify.objectField("content");
+            try stringify.write("");
         }
         if (self.tool_calls) |tc| {
             try stringify.objectField("tool_calls");
@@ -1695,6 +1699,33 @@ pub const Agent = struct {
         return aw.toOwnedSlice();
     }
 
+/// A tool result as one string (chat/completions requires a string; a gateway's Responses translation rejects anything else).
+fn toolResultString(alloc: std.mem.Allocator, msg: AgentMessage) []const u8 {
+    if (msg.content) |c| return c;
+    const parts = msg.content_parts orelse return "";
+    var out: std.ArrayList(u8) = .empty;
+    for (parts) |part| {
+        const text = part.text orelse continue;
+        if (text.len == 0) continue;
+        if (out.items.len > 0) out.appendSlice(alloc, "\n") catch {};
+        out.appendSlice(alloc, text) catch {};
+    }
+    return out.toOwnedSlice(alloc) catch "";
+}
+
+/// Make a tool result valid UTF-8 and bounded: a strict upstream type-checks it field by field (`function_call_output.output`).
+fn boundedToolOutput(alloc: std.mem.Allocator, raw: []const u8) []const u8 {
+    const clean = helpers.sanitize.sanitizeUtf8(alloc, raw) catch raw;
+    const max_len: usize = 20_000;
+    if (clean.len <= max_len) return clean;
+    var keep: usize = max_len;
+    // Back off to a UTF-8 start byte: `clean` is valid UTF-8 here, so one is always found.
+    while (keep > 0 and clean[keep] & 0xC0 == 0x80) keep -= 1;
+    const dropped = clean.len - keep;
+    const suffix = std.fmt.allocPrint(alloc, "\n...[truncated {d} of {d} bytes]", .{ dropped, clean.len }) catch "";
+    return std.fmt.allocPrint(alloc, "{s}{s}", .{ clean[0..keep], suffix }) catch clean[0..keep];
+}
+
     pub fn buildJsonOpenAIRequest(self: Agent, params: AgentCall, stream: bool) ![]u8 {
         const allocator = self.allocator;
 
@@ -1745,24 +1776,27 @@ pub const Agent = struct {
                 json_tool_calls = tc_slice;
             }
 
+            const is_tool_result = msg.role == .tool;
             var json_content_parts: ?[]const ChatContentPart = null;
-            if (msg.content_parts) |parts| {
-                const parts_copy = try arena_alloc.alloc(ChatContentPart, parts.len);
-                for (parts, 0..) |part, j| {
-                    parts_copy[j] = .{
-                        .part_type = part.part_type,
-                        .text = part.text,
-                        .image_url = part.image_url,
-                        .video_url = part.video_url,
-                        .file = if (part.file) |f| try chatFilePart(arena_alloc, f) else null,
-                    };
+            if (!is_tool_result) {
+                if (msg.content_parts) |parts| {
+                    const parts_copy = try arena_alloc.alloc(ChatContentPart, parts.len);
+                    for (parts, 0..) |part, j| {
+                        parts_copy[j] = .{
+                            .part_type = part.part_type,
+                            .text = part.text,
+                            .image_url = part.image_url,
+                            .video_url = part.video_url,
+                            .file = if (part.file) |f| try chatFilePart(arena_alloc, f) else null,
+                        };
+                    }
+                    json_content_parts = parts_copy;
                 }
-                json_content_parts = parts_copy;
             }
 
             json_messages[i] = .{
                 .role = msg.role.to_str(),
-                .content = msg.content,
+                .content = if (is_tool_result) boundedToolOutput(arena_alloc, toolResultString(arena_alloc, msg)) else msg.content,
                 .content_parts = json_content_parts,
                 .tool_calls = json_tool_calls,
                 .tool_call_id = msg.tool_call_id,
@@ -1964,20 +1998,8 @@ pub const Agent = struct {
                     }
                 }
             } else if (msg.role == .tool) {
-                // Gateway (Console Go → upstream, url_style="openai-response") validates `function_call_output` strictly: it rejects the request
-                const raw_output = msg.content orelse "";
-                const clean_output = helpers.sanitize.sanitizeUtf8(arena_alloc, raw_output) catch raw_output;
-                // Bound oversize outputs (ls -R + binary dumps).
-                const max_tool_output_len: usize = 20_000;
-                var final_output = clean_output;
-                if (clean_output.len > max_tool_output_len) {
-                    var keep: usize = max_tool_output_len;
-                    // Back off to a UTF-8 char boundary (clean_output is valid UTF-8 here, so a start byte is always found).
-                    while (keep > 0 and clean_output[keep] & 0xC0 == 0x80) keep -= 1;
-                    const dropped = clean_output.len - keep;
-                    const suffix = std.fmt.allocPrint(arena_alloc, "\n...[truncated {d} of {d} bytes]", .{ dropped, clean_output.len }) catch "";
-                    final_output = std.fmt.allocPrint(arena_alloc, "{s}{s}", .{ clean_output[0..keep], suffix }) catch clean_output[0..keep];
-                }
+                // Gateway (Console Go → upstream, url_style="openai-response") validates `function_call_output` strictly.
+                const final_output = boundedToolOutput(arena_alloc, toolResultString(arena_alloc, msg));
                 const cid = msg.tool_call_id orelse "";
                 if (cid.len == 0) {
                     // An empty call_id can never pair with a function_call — emitting it poisons the whole request, so skip + log.
@@ -2067,6 +2089,8 @@ pub const Agent = struct {
         StreamInterrupted,
         /// Stream ended with 0 chunks and no clean-end signal.
         StreamEmpty,
+        /// The provider refused the request body itself: the same bytes will be refused again, so do not retry.
+        RequestRejected,
     };
 
     pub fn parse_sse_line(_: Agent, line: []const u8) ?[]const u8 {
@@ -2757,6 +2781,16 @@ pub const Agent = struct {
                     self.last_error_message = m;
                 }
             }
+            // 400/404/413/422 say the body itself is unacceptable: the same bytes come back rejected, so this is not a retry.
+            const request_refused = status == 400 or status == 404 or status == 413 or status == 422;
+            if (request_refused) {
+                if (describeUpstreamRejection(self.allocator, body_buf.items, self.UrlStyle)) |diagnosis| {
+                    self.setLastError(diagnosis);
+                    self.allocator.free(diagnosis);
+                    self.log_fmt(.err, "[STREAM] provider refused the request body (HTTP {d}) — not retryable", .{status});
+                    return error.RequestRejected;
+                }
+            }
             return error.ApiError;
         }
 
@@ -2862,6 +2896,13 @@ pub const Agent = struct {
         // 10.
         if (aggregator.finish_reason == null) {
             self.log_fmt(.err, "[STREAM] stream ended without finish_reason (chunks={})", .{chunk_count});
+            // Some gateways wrap the upstream's refusal in a 200 stream body: an error object, zero chunks, no finish_reason.
+            if (describeUpstreamRejection(self.allocator, raw_sse_sample.items, self.UrlStyle)) |diagnosis| {
+                self.setLastError(diagnosis);
+                self.allocator.free(diagnosis);
+                self.log_fmt(.err, "[STREAM] provider refused the request inside a 200 stream body — not retryable", .{});
+                return error.RequestRejected;
+            }
             // Tell the workflow catch block HOW the stream died and roughly how far it got, so the user can distinguish "the server cut us off after a few tokens" from "it …
             const sample_truncated = raw_sse_sample.items.len >= max_raw_sse_sample_len;
             const sample_for_msg: []const u8 = if (raw_sse_sample.items.len > 0)
@@ -2920,6 +2961,58 @@ pub const Agent = struct {
 
         return stream_response;
     }
+
+/// Whether a server line is a refusal of the request itself rather than a transport hiccup.
+fn isUpstreamRejectionSample(sample: []const u8) bool {
+    return std.mem.indexOf(u8, sample, "[validation_error]") != null or
+        std.mem.indexOf(u8, sample, "Validation failed") != null or
+        std.mem.indexOf(u8, sample, "\"upstream_error\"") != null;
+}
+
+/// The `message` field of an OpenAI-shaped error object, or null when the sample is not one.
+fn upstreamErrorMessage(sample: []const u8) ?[]const u8 {
+    const key = std.mem.indexOf(u8, sample, "\"message\"") orelse return null;
+    var i = key + "\"message\"".len;
+    while (i < sample.len and (sample[i] == ':' or sample[i] == ' ')) i += 1;
+    if (i >= sample.len or sample[i] != '"') return null;
+    i += 1;
+    const start = i;
+    while (i < sample.len) : (i += 1) {
+        if (sample[i] == '\\') {
+            i += 1;
+            continue;
+        }
+        if (sample[i] == '"') return sample[start..i];
+    }
+    return null;
+}
+
+/// The request field a validator named, e.g. `input/5/output`; null when the text names none.
+fn rejectedRequestField(text: []const u8) ?[]const u8 {
+    const start = std.mem.indexOf(u8, text, "input/") orelse return null;
+    var end = start;
+    while (end < text.len) : (end += 1) {
+        const c = text[end];
+        if (!(std.ascii.isAlphanumeric(c) or c == '/' or c == '_' or c == '.')) break;
+    }
+    return text[start..end];
+}
+
+/// Name a provider refusal so the user can act on it (2026-12-08: subq-savant-1.4-free, `input/5/output` on the chat route).
+pub fn describeUpstreamRejection(allocator: std.mem.Allocator, sample: []const u8, url_style: []const u8) ?[]const u8 {
+    if (sample.len == 0 or !isUpstreamRejectionSample(sample)) return null;
+    const reason = upstreamErrorMessage(sample) orelse sample;
+    const clipped = if (reason.len > 400) reason[0..400] else reason;
+    const hint: []const u8 = if (rejectedRequestField(reason)) |field|
+        if (std.mem.endsWith(u8, field, "/output") and std.mem.eql(u8, url_style, "openai"))
+            " — this model's upstream is Responses-native and its chat/completions route cannot carry tool results:" ++
+                " set the agent's body shape to openai-response and point its base URL at the same gateway's /responses route"
+        else
+            ""
+    else
+        "";
+    return std.fmt.allocPrint(allocator, "the provider rejected the request body, so retrying cannot help: {s}{s}", .{ clipped, hint }) catch null;
+}
 
     fn setLastError(self: *Agent, detail: []const u8) void {
         const owned = self.allocator.dupe(u8, detail) catch return;
@@ -3219,6 +3312,111 @@ test "buildJsonOpenAIRequest includes 'user' field when userIdentifier is set" {
     defer testing.allocator.free(body);
 
     try testing.expect(std.mem.indexOf(u8, body, "\"user\":\"" ++ HARDCODED_USER_ID ++ "\"") != null);
+}
+
+// ===== 2026-12-08 subq-savant: a tool result is one string, and a refused request is never retried =====
+
+/// Parse a chat-completions body into its `messages` array, owning the parsed tree.
+fn parseChatMessages(body: []const u8) !std.json.Parsed(std.json.Value) {
+    return std.json.parseFromSlice(std.json.Value, testing.allocator, body, .{});
+}
+
+fn chatToolMessage() AgentMessage {
+    return .{ .role = .tool, .content = null, .tool_calls = null, .content_parts = null, .tool_call_id = "call_1", .reasoning_content = null };
+}
+
+test "buildJsonOpenAIRequest: a tool message with no content still emits content:\"\"" {
+    var a = Agent.init(testing.allocator, testing.io);
+    a.model = "m";
+    defer a.deinit();
+
+    const messages = [_]AgentMessage{chatToolMessage()};
+    const body = try a.buildJsonOpenAIRequest(.{ .tools = &.{}, .messages = &messages }, true);
+    defer testing.allocator.free(body);
+
+    var parsed = try parseChatMessages(body);
+    defer parsed.deinit();
+    const tool_msg = parsed.value.object.get("messages").?.array.items[0].object;
+    // A dropped key becomes a null tool output once a gateway re-serializes the body into the Responses API.
+    try testing.expect(tool_msg.get("content") != null);
+    try testing.expectEqualStrings("", tool_msg.get("content").?.string);
+}
+
+test "buildJsonOpenAIRequest: a tool message's content parts become one string, never an array" {
+    var a = Agent.init(testing.allocator, testing.io);
+    a.model = "m";
+    defer a.deinit();
+
+    const parts = [_]ContentPart{ .{ .part_type = "text", .text = "first" }, .{ .part_type = "text", .text = "second" } };
+    const messages = [_]AgentMessage{.{ .role = .tool, .content = null, .tool_calls = null, .content_parts = &parts, .tool_call_id = "call_1", .reasoning_content = null }};
+    const body = try a.buildJsonOpenAIRequest(.{ .tools = &.{}, .messages = &messages }, true);
+    defer testing.allocator.free(body);
+
+    var parsed = try parseChatMessages(body);
+    defer parsed.deinit();
+    const tool_msg = parsed.value.object.get("messages").?.array.items[0].object;
+    try testing.expectEqualStrings("first\nsecond", tool_msg.get("content").?.string);
+}
+
+test "buildJsonOpenAIRequest: an oversize tool output is truncated with a marker" {
+    var a = Agent.init(testing.allocator, testing.io);
+    a.model = "m";
+    defer a.deinit();
+
+    const big = try testing.allocator.alloc(u8, 25_000);
+    defer testing.allocator.free(big);
+    @memset(big, 'x');
+    const messages = [_]AgentMessage{.{ .role = .tool, .content = big, .tool_calls = null, .content_parts = null, .tool_call_id = "call_1", .reasoning_content = null }};
+    const body = try a.buildJsonOpenAIRequest(.{ .tools = &.{}, .messages = &messages }, true);
+    defer testing.allocator.free(body);
+
+    var parsed = try parseChatMessages(body);
+    defer parsed.deinit();
+    const out = parsed.value.object.get("messages").?.array.items[0].object.get("content").?.string;
+    try testing.expect(out.len < big.len);
+    try testing.expect(std.mem.indexOf(u8, out, "[truncated") != null);
+    try testing.expect(std.unicode.utf8ValidateSlice(body));
+}
+
+test "buildJsonOpenAIRequest: an invalid-UTF-8 tool output cannot poison the body" {
+    var a = Agent.init(testing.allocator, testing.io);
+    a.model = "m";
+    defer a.deinit();
+
+    const messages = [_]AgentMessage{.{ .role = .tool, .content = "bin\xFF\xFEdone", .tool_calls = null, .content_parts = null, .tool_call_id = "call_1", .reasoning_content = null }};
+    const body = try a.buildJsonOpenAIRequest(.{ .tools = &.{}, .messages = &messages }, true);
+    defer testing.allocator.free(body);
+
+    try testing.expect(std.unicode.utf8ValidateSlice(body));
+    try testing.expect(std.mem.indexOf(u8, body, "\xEF\xBF\xBD") != null);
+}
+
+test "describeUpstreamRejection: names the refused field and the Responses-route remedy" {
+    // Verbatim body the OpenCode Go gateway returns for subq-savant-1.4-free on the chat/completions route.
+    const sample =
+        \\{"error":{"message":"Upstream request failed: [validation_error] Validation failed: input/5/output: must be string; input/5/output: must be array; input/5/output: must match a schema in anyOf","type":"server_error","param":null,"code":"upstream_error"}}
+    ;
+    const diagnosis = Agent.describeUpstreamRejection(testing.allocator, sample, "openai") orelse return error.NoDiagnosis;
+    defer testing.allocator.free(diagnosis);
+
+    try testing.expect(std.mem.indexOf(u8, diagnosis, "retrying cannot help") != null);
+    try testing.expect(std.mem.indexOf(u8, diagnosis, "input/5/output") != null);
+    try testing.expect(std.mem.indexOf(u8, diagnosis, "openai-response") != null);
+    try testing.expect(std.mem.indexOf(u8, diagnosis, "/responses route") != null);
+}
+
+test "describeUpstreamRejection: the Responses route needs no remedy hint" {
+    const sample = "{\"error\":{\"message\":\"Validation failed: input/3/output: must be string\",\"code\":\"upstream_error\"}}";
+    const diagnosis = Agent.describeUpstreamRejection(testing.allocator, sample, "openai-response") orelse return error.NoDiagnosis;
+    defer testing.allocator.free(diagnosis);
+    try testing.expect(std.mem.indexOf(u8, diagnosis, "input/3/output") != null);
+    try testing.expect(std.mem.indexOf(u8, diagnosis, "openai-response") == null);
+}
+
+test "describeUpstreamRejection: a transport hiccup is not a refusal" {
+    try testing.expect(Agent.describeUpstreamRejection(testing.allocator, "", "openai") == null);
+    try testing.expect(Agent.describeUpstreamRejection(testing.allocator, "connection reset by peer", "openai") == null);
+    try testing.expect(Agent.describeUpstreamRejection(testing.allocator, "{\"error\":{\"message\":\"rate limit exceeded\",\"code\":\"rate_limited\"}}", "openai") == null);
 }
 
 test "buildJsonOpenAIRequest omits 'user' field when userIdentifier is empty" {

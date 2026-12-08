@@ -23,6 +23,7 @@ const android_chat_sse_contract_test = @import("android_chat_sse_contract_test.z
 const android_sidebar_contract_test = @import("android_sidebar_contract_test.zig");
 const android_workers_contract_test = @import("android_workers_contract_test.zig");
 const anthropic_chat_headers_test = @import("anthropic_chat_headers_test.zig");
+const llm_provider_rejection_test = @import("llm_provider_rejection_test.zig");
 const openai_thinking_param_test = @import("openai_thinking_param_test.zig");
 const ask_user_multi_question_test = @import("ask_user_multi_question_test.zig");
 const ask_user_test = @import("ask_user_test.zig");
@@ -330,6 +331,7 @@ pub const suites = .{
     terminal_ws_test,
     tui_cwd_test,
     tui_turn_streaming_test,
+    llm_provider_rejection_test,
     used_tools_test,
     user_config_test,
     web_launch_toggle_test,
