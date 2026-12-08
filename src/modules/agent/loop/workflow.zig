@@ -1347,6 +1347,53 @@ pub fn runAgenticMultiStepnew(di: RunAgenticMultiStepInput, params: RunParamsNew
                 });
                 break;
             }
+            // A refused request body is deterministic: the identical bytes come back rejected, so retrying only buries the reason.
+            if (isFatalProviderRejection(err)) {
+                const provider_detail = clampDetail(last_dynamic_agent_error_message orelse "(no provider detail)", 1000);
+                const diagnostic = std.fmt.allocPrint(allocator,
+                    \\[Agent Pabrik System error] the provider rejected this request, so retrying cannot help.
+                    \\Reason for last attempt: {s} (source: callDynamicAgentNew).
+                    \\Provider said: {s}
+                , .{ @errorName(err), provider_detail }) catch "the provider rejected this request";
+                logger.errFmt("ProviderRejectedRequest: not retrying session_id={s} — provider: {s}", .{ copy_session_id, provider_detail });
+                _ = try insertLLMHistories(.{
+                    .allocator = allocator,
+                    .io = io,
+                    .db = db,
+                    .logger = logger,
+                    .event_bus = event_bus,
+                    .is_emit_sse = true,
+                    .is_skip_db = true,
+                    .is_error = true,
+                    .cwd = copy_cwd,
+                    .entity = .{
+                        .id = try std.fmt.allocPrint(allocator, "{}", .{std.Io.Timestamp.now(io, .real).nanoseconds}),
+                        .session_id = copy_session_id,
+                        .model = eff.model,
+                        .response_content = diagnostic,
+                        .reasoning_content = null,
+                        .role = agent.Role.user.to_str(),
+                        .finish_reason = "null",
+                        .tool_calls_json = "",
+                        .tool_call_id = null,
+                        .agent = effective_agent_name,
+                        .loop_index = loop_counter,
+                        .temperature = agent_temperature,
+                        .is_thinking = isThinking,
+                        .prompt_tokens = 0,
+                        .completion_tokens = 0,
+                        .total_tokens = 0,
+                        .parent_id = copy_parent_session_id,
+                        .parent_session_id = copy_parent_session_id,
+                        .is_input = true,
+                        .is_output = false,
+                        .image_urls = null,
+                        .created_at = try std.fmt.allocPrint(allocator, "{}", .{std.Io.Timestamp.now(io, .real).nanoseconds}),
+                        .is_feed_to_llm = false,
+                    },
+                });
+                return error.ProviderRejectedRequest;
+            }
             retry_count += 1;
             // Capture WHY this retry fired so the AI agent can understand the cause when the retry budget is eventually exhausted.
             last_retry_error = err;
@@ -1883,6 +1930,11 @@ fn generateSessionNameNew(
         logger.debugFmt("[SESSION NAME] Generated session name: {s}", .{stripped_content});
         if (needs_free) allocator.free(stripped_content);
     }
+}
+
+/// Whether an LLM call error means the request itself was refused — those never succeed on a retry.
+pub fn isFatalProviderRejection(err: anyerror) bool {
+    return err == error.RequestRejected;
 }
 
 /// Save a per-retry diagnostic message to chat history so the user sees each retry attempt live in their chat (instead of only learning about retries via the …
@@ -2430,6 +2482,13 @@ fn setupDb() !struct { db: database.Db, threaded: std.Io.Threaded } {
 fn teardownDb(s: *@TypeOf(setupDb() catch @panic("setupDb failed in the workflow test fixture"))) void {
     s.db.deinit();
     s.threaded.deinit();
+}
+
+test "isFatalProviderRejection: a refused request body is never retried" {
+    try testing.expect(isFatalProviderRejection(error.RequestRejected));
+    for ([_]anyerror{ error.StreamInterrupted, error.StreamTimeout, error.ApiError, error.StreamEmpty }) |err| {
+        try testing.expect(!isFatalProviderRejection(err));
+    }
 }
 
 test "end-to-end: compaction envelope is queryable via getCompactedMessages" {
