@@ -144,21 +144,6 @@ pub fn sessionCreateHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest
     });
 }
 
-/// The `active_profile` in force for this session's config scope: the session yourself (owner + the session's workspace overlay), the owner's stored config, the …
-fn activeProfileForSession(
-    alloc: std.mem.Allocator,
-    di: *pabrikcore.App,
-    session_id: []const u8,
-    owner: []const u8,
-) ?[]const u8 {
-    const cfg = session_llm_config.forSession(alloc, di.db, session_id) orelse
-        session_llm_config.forOwner(alloc, di.db, owner) orelse
-        pabrikcore.getLlmConfig(di);
-    const active = cfg.active_agent orelse return null;
-    if (active.len == 0) return null;
-    return if (cfg.agentEnabled(active)) active else null;
-}
-
 /// The session-create funnel, callable without an HTTP request.
 pub fn useCase(alloc: std.mem.Allocator, io: std.Io, di: *pabrikcore.App, parsed: RequestSession, owner: []const u8) !ResponseSession {
     const environment = di.environment orelse return error.EnvironmentNotInitialized;
@@ -274,12 +259,10 @@ pub fn useCase(alloc: std.mem.Allocator, io: std.Io, di: *pabrikcore.App, parsed
     var video_urls: []const u8 = "";
     if (parsed.video_urls.len > 0) video_urls = parsed.video_urls;
 
+    // Only an EXPLICIT pick pins the session; an empty value follows `active_profile` per turn via `Config.resolveEffectiveAgent`.
     var selected_profile_model: []const u8 = "";
     if (parsed.selected_profile_model.len > 0) {
         selected_profile_model = parsed.selected_profile_model;
-    } else if (activeProfileForSession(alloc, di, session_id, owner)) |ap| {
-        // 2026-08-21 — snapshot the session's active profile into the session row at create time.
-        selected_profile_model = ap;
     }
 
     // The chat's file attachments: a JSON array of `{name, mime, b64}`.

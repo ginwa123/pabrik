@@ -234,6 +234,13 @@ fn re_read_selected_profile_model(
     return fallback;
 }
 
+const SwitchedOffPinAction = enum { run_active, refuse };
+
+/// A turn pinned to a switched-off agent runs the enabled active agent; with none enabled it is refused.
+fn switchedOffPinAction(config: *const config_mod.LlmConfig) SwitchedOffPinAction {
+    return if (config.resolveSessionAgentCompat("") != null) .run_active else .refuse;
+}
+
 // ─── Test fixture for re_read_selected_profile_model ───────────────────────── In-memory SQLite with the full migration chain applied (so the `sessions` table …
 const ReReadTestCtx = struct {
     db: database.Db,
@@ -832,7 +839,7 @@ pub fn runAgenticMultiStepnew(di: RunAgenticMultiStepInput, params: RunParamsNew
         const mcp_tools: ?[]pabrikcore.tool_models.AgentTool = di.di.getMcpToolsCached(allocator);
 
         // ─── Live per-session profile re-read (plan 2026-08-06-workflow-re-read-profile) ─── The previous snapshot pattern (params.selected_profile_model) silently …
-        const live_selected_profile_model: []const u8 = re_read_selected_profile_model(
+        var live_selected_profile_model: []const u8 = re_read_selected_profile_model(
             allocator,
             db,
             copy_session_id,
@@ -858,7 +865,21 @@ pub fn runAgenticMultiStepnew(di: RunAgenticMultiStepInput, params: RunParamsNew
             .{ copy_session_id, loop_counter, retry_count, eff.model },
         );
 
-        // A chat pinned to an agent the user switched OFF says so, and stops: running the top-level config would be a different agent answering under the old one's name.
+        // A chat pinned to a switched-off agent follows the enabled active agent; the refusal below stays for "nothing enabled".
+        if (live_selected_profile_model.len > 0 and
+            config.getAgent(live_selected_profile_model) != null and
+            !config.agentEnabled(live_selected_profile_model) and
+            switchedOffPinAction(config) == .run_active)
+        {
+            logger.warnFmt(
+                "WORKFLOW: session_id={s} is pinned to the switched-off agent '{s}' — clearing the pin and running the active agent",
+                .{ copy_session_id, live_selected_profile_model },
+            );
+            llm_history.updateSessionSelectedProfileModel(allocator, db, copy_session_id, "") catch |err| {
+                logger.warnFmt("WORKFLOW: clearing the stale agent pin failed (non-fatal): {s}", .{@errorName(err)});
+            };
+            live_selected_profile_model = "";
+        }
         if (live_selected_profile_model.len > 0 and
             config.getAgent(live_selected_profile_model) != null and
             !config.agentEnabled(live_selected_profile_model))
@@ -3241,6 +3262,24 @@ fn re_read_insertSession(
     ,
         &.{ session_id, selected_profile_model },
     );
+}
+
+test "switchedOffPinAction: an enabled active agent repairs the pin, none keeps the refusal" {
+    const allocator = testing.allocator;
+    {
+        var cfg = try config_mod.LlmConfig.initFromJsonText(allocator,
+            \\{"profiles_models":{"retired":{"model":"m","enabled":false},"live":{"model":"m2"}},"active_profile":"live"}
+        );
+        defer cfg.deinit();
+        try testing.expectEqual(SwitchedOffPinAction.run_active, switchedOffPinAction(&cfg));
+    }
+    {
+        var cfg = try config_mod.LlmConfig.initFromJsonText(allocator,
+            \\{"profiles_models":{"retired":{"model":"m","enabled":false}},"active_profile":"retired"}
+        );
+        defer cfg.deinit();
+        try testing.expectEqual(SwitchedOffPinAction.refuse, switchedOffPinAction(&cfg));
+    }
 }
 
 test "re_read_selected_profile_model: returns live DB value when row exists" {

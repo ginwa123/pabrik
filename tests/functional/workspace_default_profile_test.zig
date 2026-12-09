@@ -472,12 +472,13 @@ test "a chat's default model is its workspace's active profile" {
     {
         const stored = try sessionProfile(&h, cookie, session_id);
         defer gpa.free(stored);
-        if (!std.mem.eql(u8, stored, WS_DEFAULT)) {
+        // No picker value → no pin: the chat follows the workspace's active profile per turn (asserted below).
+        if (stored.len != 0) {
             const log_tail = try logTail(&h);
             defer gpa.free(log_tail);
             std.debug.print(
-                "the new session's row stored profile '{s}', not the workspace's active '{s}' " ++
-                    "(the user-level default is '{s}'):\n{s}\n",
+                "the new session's row pinned profile '{s}'; an unpicked chat must store none " ++
+                    "(the workspace's active is '{s}', the user-level default '{s}'):\n{s}\n",
                 .{ stored, WS_DEFAULT, USER_DEFAULT, log_tail },
             );
             return error.TestUnexpectedResult;

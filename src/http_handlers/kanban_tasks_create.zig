@@ -189,8 +189,8 @@ pub fn kanbanTasksCreateHandler(
             }
             break :blk "0";
         };
-        var profile: []const u8 = parsed.selected_profile_model orelse "";
-        // Per-user LLM config under `--auth` — the active-profile default and the model seed below both belong to the REQUESTING user, resolved through the one …
+        const profile: []const u8 = parsed.selected_profile_model orelse "";
+        // Per-user LLM config under `--auth` for the model seed below, resolved through the one config module.
         const user_cfg = pabrikcore.session_llm_config.forOwnerAndWorkspace(
             allocator,
             di.io,
@@ -201,11 +201,7 @@ pub fn kanbanTasksCreateHandler(
             ws_id,
         ) orelse auth_common.requestUserConfig(allocator, di.db, di.auth_enabled, req.headers) orelse
             pabrikcore.getLlmConfig(di);
-        if (profile.len == 0) {
-            if (user_cfg.active_agent) |ap| {
-                profile = ap;
-            }
-        }
+        // An empty profile stays empty: the per-turn cascade resolves `active_profile`, so a later switch applies here too.
         // Migration 112 — the agent only sees queue_message on its first turn, so every skill must ride there as a `#Skill <name>` line.
         const queue_message = blk: {
             const base = parsed.queue_message orelse "";
