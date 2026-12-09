@@ -167,6 +167,10 @@ pub const CallbackAiWorkerFlow = struct {
                 logger.errFmt("[{s}] TooManyRetries\n", .{keyword});
                 return;
             }
+            if (err == error.ProviderRejectedRequest) {
+                logger.errFmt("[{s}] ProviderRejectedRequest\n", .{keyword});
+                return;
+            }
 
             const initial_agent_state = llm_history.get_current_agent_by_session_id(
                 allocator,
@@ -1363,7 +1367,8 @@ pub fn runAgenticMultiStepnew(di: RunAgenticMultiStepInput, params: RunParamsNew
                     .logger = logger,
                     .event_bus = event_bus,
                     .is_emit_sse = true,
-                    .is_skip_db = true,
+                    // Persisted on purpose: the workflow halts here, so the reason must survive in the transcript.
+                    .is_skip_db = false,
                     .is_error = true,
                     .cwd = copy_cwd,
                     .entity = .{
