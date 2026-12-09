@@ -1371,6 +1371,53 @@ pub fn authHeaders(
     return n;
 }
 
+/// The Responses route that sits next to a chat/completions one: `.../v1/chat/completions` -> `.../v1/responses`.
+pub fn responsesSiblingUrl(allocator: std.mem.Allocator, base_url: []const u8) ?[]u8 {
+    const suffix = "/chat/completions";
+    if (!std.mem.endsWith(u8, base_url, suffix)) return null;
+    const prefix = std.mem.trimEnd(u8, base_url[0 .. base_url.len - suffix.len], "/");
+    if (prefix.len == 0) return null;
+    return std.fmt.allocPrint(allocator, "{s}/responses", .{prefix}) catch null;
+}
+
+/// Which (model, chat route) pairs this process has learned refuse tool results and need the Responses route instead.
+const learned_route_capacity = 32;
+var learned_routes_lock: std.Io.Mutex = .init;
+var learned_routes: [learned_route_capacity]u64 = undefined;
+var learned_routes_len: usize = 0;
+
+fn routeKey(model: []const u8, base_url: []const u8) u64 {
+    var hasher = std.hash.Wyhash.init(0);
+    hasher.update(model);
+    hasher.update("\x00");
+    hasher.update(base_url);
+    return hasher.final();
+}
+
+/// Whether an earlier turn already learned that this model needs the Responses route.
+fn isLearnedResponsesRoute(io: std.Io, model: []const u8, base_url: []const u8) bool {
+    const key = routeKey(model, base_url);
+    learned_routes_lock.lockUncancelable(io);
+    defer learned_routes_lock.unlock(io);
+    for (learned_routes[0..learned_routes_len]) |known| {
+        if (known == key) return true;
+    }
+    return false;
+}
+
+/// Remember that this pair needs the Responses route, so the next turn skips the refusal instead of paying for it again.
+fn learnResponsesRoute(io: std.Io, model: []const u8, base_url: []const u8) void {
+    const key = routeKey(model, base_url);
+    learned_routes_lock.lockUncancelable(io);
+    defer learned_routes_lock.unlock(io);
+    for (learned_routes[0..learned_routes_len]) |known| {
+        if (known == key) return;
+    }
+    if (learned_routes_len == learned_route_capacity) return;
+    learned_routes[learned_routes_len] = key;
+    learned_routes_len += 1;
+}
+
 pub const Agent = struct {
     name: []const u8 = "",
     apiKey: []const u8 = "",
@@ -1405,6 +1452,10 @@ pub const Agent = struct {
     sessionId: []const u8 = "",
     /// Most recent server/transporter error detail (e.g. the JSON error body the LLM provider returned for HTTP >=400, or a synthesized reason for mid-stream failures …
     last_error_message: ?[]const u8 = null,
+    /// Set when this call switched itself to the provider's Responses route; owned by the Agent.
+    fallback_url: ?[]u8 = null,
+    /// The route the caller configured, before any fallback rewrote `baseUrl`.
+    origin_base_url: []const u8 = "",
 
     /// Anthropic-only: cached input_tokens from the `message_start` event.
     _anthropic_input_tokens: u32 = 0,
@@ -2610,7 +2661,37 @@ fn boundedToolOutput(alloc: std.mem.Allocator, raw: []const u8) []const u8 {
         // Ignored lifecycle events: response.created, response.in_progress, response.queued, response.content_part.added/done, response.output_item.done …
         return null;
     }
+    /// One turn, with the provider-route fallback: a refusal on the chat/completions route retries once on the `/responses` sibling.
     pub fn callStreaming(
+        self: *Agent,
+        params: AgentCall,
+        ctx: ?*anyopaque,
+        callback: StreamCallback,
+    ) CallError!CallResponse {
+        if (self.origin_base_url.len == 0) self.origin_base_url = self.baseUrl;
+        if (isLearnedResponsesRoute(self.io, self.model, self.origin_base_url)) _ = self.switchToResponsesRoute();
+
+        const first = self.callStreamingOnce(params, ctx, callback) catch |err| {
+            if (err != error.RequestRejected or !self.switchToResponsesRoute()) return err;
+            self.log_fmt(.warn, "[STREAM] the chat/completions route refused this model — retrying this turn on {s}", .{self.baseUrl});
+            return self.callStreamingOnce(params, ctx, callback);
+        };
+        return first;
+    }
+
+    /// Point this call at the Responses sibling of the configured route, and remember the pair so later turns skip the refusal.
+    fn switchToResponsesRoute(self: *Agent) bool {
+        if (!std.mem.eql(u8, self.UrlStyle, "openai")) return false;
+        const sibling = responsesSiblingUrl(self.allocator, self.baseUrl) orelse return false;
+        if (self.fallback_url) |url| self.allocator.free(url);
+        self.fallback_url = sibling;
+        self.baseUrl = sibling;
+        self.UrlStyle = "openai-response";
+        learnResponsesRoute(self.io, self.model, if (self.origin_base_url.len > 0) self.origin_base_url else self.baseUrl);
+        return true;
+    }
+
+    fn callStreamingOnce(
         self: *Agent,
         params: AgentCall,
         ctx: ?*anyopaque,
@@ -3235,6 +3316,10 @@ pub fn describeUpstreamRejection(allocator: std.mem.Allocator, sample: []const u
             self.allocator.free(msg);
             self.last_error_message = null;
         }
+        if (self.fallback_url) |url| {
+            self.allocator.free(url);
+            self.fallback_url = null;
+        }
         self.client.deinit();
     }
 };
@@ -3411,6 +3496,64 @@ test "describeUpstreamRejection: the Responses route needs no remedy hint" {
     defer testing.allocator.free(diagnosis);
     try testing.expect(std.mem.indexOf(u8, diagnosis, "input/3/output") != null);
     try testing.expect(std.mem.indexOf(u8, diagnosis, "openai-response") == null);
+}
+
+test "responsesSiblingUrl: a chat/completions route has a /responses sibling" {
+    const sibling = responsesSiblingUrl(testing.allocator, "https://opencode.ai/inference/go/openai/v1/chat/completions") orelse
+        return error.NoSibling;
+    defer testing.allocator.free(sibling);
+    try testing.expectEqualStrings("https://opencode.ai/inference/go/openai/v1/responses", sibling);
+}
+
+test "responsesSiblingUrl: a bare /chat/completions route keeps its prefix" {
+    const sibling = responsesSiblingUrl(testing.allocator, "http://127.0.0.1:8080/v1/chat/completions") orelse return error.NoSibling;
+    defer testing.allocator.free(sibling);
+    try testing.expectEqualStrings("http://127.0.0.1:8080/v1/responses", sibling);
+}
+
+test "responsesSiblingUrl: any other route has no sibling" {
+    try testing.expect(responsesSiblingUrl(testing.allocator, "https://api.openai.com/v1/responses") == null);
+    try testing.expect(responsesSiblingUrl(testing.allocator, "https://example.com/chat") == null);
+    try testing.expect(responsesSiblingUrl(testing.allocator, "https://example.com/v1/chat/completions/extra") == null);
+}
+
+test "learned route: a refusal is remembered so the next turn skips it" {
+    const model = "subq-savant-1.4-free";
+    const chat_url = "https://gateway.example/go/openai/v1/chat/completions";
+    try testing.expect(!isLearnedResponsesRoute(testing.io, model, chat_url));
+
+    learnResponsesRoute(testing.io, model, chat_url);
+
+    try testing.expect(isLearnedResponsesRoute(testing.io, model, chat_url));
+    // Another model on the same route keeps its own verdict.
+    try testing.expect(!isLearnedResponsesRoute(testing.io, "deepseek-v4.1-flash", chat_url));
+}
+
+test "switchToResponsesRoute: the agent moves to the sibling route and keeps its own copy" {
+    var a = Agent.init(testing.allocator, testing.io);
+    defer a.deinit();
+    a.model = "subq-savant-1.4-free";
+    a.UrlStyle = "openai";
+    a.baseUrl = "https://gateway.example/go/openai/v1/chat/completions";
+    a.origin_base_url = a.baseUrl;
+
+    try testing.expect(a.switchToResponsesRoute());
+    try testing.expectEqualStrings("openai-response", a.UrlStyle);
+    try testing.expectEqualStrings("https://gateway.example/go/openai/v1/responses", a.baseUrl);
+    try testing.expect(isLearnedResponsesRoute(testing.io, a.model, a.origin_base_url));
+    // Once is enough: the second call is not another fallback, and it must not free the URL in use.
+    try testing.expect(!a.switchToResponsesRoute());
+    try testing.expectEqualStrings("https://gateway.example/go/openai/v1/responses", a.baseUrl);
+}
+
+test "switchToResponsesRoute: an anthropic profile never falls back" {
+    var a = Agent.init(testing.allocator, testing.io);
+    defer a.deinit();
+    a.model = "m";
+    a.UrlStyle = "anthropic";
+    a.baseUrl = "https://gateway.example/go/openai/v1/chat/completions";
+    try testing.expect(!a.switchToResponsesRoute());
+    try testing.expectEqualStrings("anthropic", a.UrlStyle);
 }
 
 test "describeUpstreamRejection: a transport hiccup is not a refusal" {

@@ -22,6 +22,13 @@ const Reply = struct {
     body: []const u8,
 };
 
+/// A minimal Responses-API transcript: one text delta, then `completed` (which pabrik reads as `finish_reason=stop`).
+const RESPONSES_SSE =
+    "event: response.output_text.delta\n" ++
+    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello from responses\"}\n\n" ++
+    "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]," ++
+    "\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"total_tokens\":15}}}\n\n";
+
 /// A stub upstream that answers every request with the same reply, counting what it saw.
 const Stub = struct {
     io: Io,
@@ -29,15 +36,24 @@ const Stub = struct {
     server: Io.net.Server,
     thread: std.Thread,
     reply: Reply,
+    /// When set, requests whose path ends in `/responses` get this reply instead of `reply`.
+    responses_reply: ?Reply = null,
     stop: std.atomic.Value(bool) = .init(false),
-    /// Guards `seen`; the serve thread increments while the test reads.
+    /// Guards the counters; the serve thread increments while the test reads.
     mutex: Io.Mutex = .init,
     seen: usize = 0,
+    responses_seen: usize = 0,
 
     fn requestCount(self: *Stub) usize {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         return self.seen;
+    }
+
+    fn responsesCount(self: *Stub) usize {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        return self.responses_seen;
     }
 };
 
@@ -104,8 +120,13 @@ fn handleRequest(stub: *Stub, stream: Io.net.Stream) !void {
         r.toss(take);
     }
 
+    // The request line carries the path: `/responses` gets its own reply when the stub has one.
+    const wants_responses = stub.responses_reply != null and std.mem.indexOf(u8, acc.items, "/responses") != null;
+    const reply = if (wants_responses) stub.responses_reply.? else stub.reply;
+
     stub.mutex.lockUncancelable(stub.io);
     stub.seen += 1;
+    if (wants_responses) stub.responses_seen += 1;
     stub.mutex.unlock(stub.io);
 
     const response = try std.fmt.allocPrint(
@@ -116,7 +137,7 @@ fn handleRequest(stub: *Stub, stream: Io.net.Stream) !void {
             "Connection: close\r\n" ++
             "\r\n" ++
             "{s}",
-        .{ stub.reply.status, stub.reply.content_type, stub.reply.body.len, stub.reply.body },
+        .{ reply.status, reply.content_type, reply.body.len, reply.body },
     );
     defer gpa.free(response);
 
@@ -183,9 +204,9 @@ fn expectRefusedOnce(stub: *Stub, label: []const u8) !void {
     }, 60_000);
     defer result.deinit(gpa);
 
-    // Two calls at most (session-name probe + the turn): a retry storm shows up as eleven.
+    // Two calls at most, each allowed one try on the /responses sibling: a retry storm shows up as eleven.
     const sent = stub.requestCount();
-    if (sent < 1 or sent > 2) {
+    if (sent < 1 or sent > 4) {
         std.debug.print(
             "{s}: the upstream saw {d} request(s) — a refused body must not be retried\n--- stdout ---\n{s}\n--- stderr ---\n{s}\n",
             .{ label, sent, result.stdout, result.stderr },
@@ -252,4 +273,51 @@ test "a rejection wrapped in a 200 stream body is reported once and never retrie
     defer stopStub(&stub);
 
     try expectRefusedOnce(&stub, "200-stream");
+}
+
+// The headline: the same agent, the same model, no config edit — the turn lands on the route that works.
+test "a chat/completions refusal continues this turn on the sibling /responses route" {
+    try harness.requirePabrikBin(io, gpa);
+
+    var stub: Stub = .{
+        .io = io,
+        .port = 0,
+        .server = undefined,
+        .thread = undefined,
+        .reply = .{ .status = "400 Bad Request", .content_type = "application/json", .body = REJECTION_BODY },
+        .responses_reply = .{ .status = "200 OK", .content_type = "text/event-stream", .body = RESPONSES_SSE },
+    };
+    try startStub(&stub);
+    defer stopStub(&stub);
+
+    var h = try Harness.boot(io, gpa, .{});
+    defer h.deinit(io) catch |err| std.debug.print("teardown: {s}\n", .{@errorName(err)});
+
+    try writeStubProfile(&h, stub.port);
+
+    var result = try harness.runPabrikCommand(io, gpa, h.temp_dir, &.{
+        "headless", "run", "say hi", "--timeout-ms", "30000",
+    }, 60_000);
+    defer result.deinit(gpa);
+
+    if (result.exit_code != 0) {
+        std.debug.print("the fallback turn failed (exit {?d})\n--- stdout ---\n{s}\n--- stderr ---\n{s}\n", .{ result.exit_code, result.stdout, result.stderr });
+        return error.TestUnexpectedResult;
+    }
+
+    var doc = std.json.parseFromSlice(std.json.Value, gpa, result.stdout, .{}) catch {
+        std.debug.print("stdout is not JSON:\n{s}\n", .{result.stdout});
+        return error.TestUnexpectedResult;
+    };
+    defer doc.deinit();
+    const assistant = doc.value.object.get("assistant") orelse return error.TestUnexpectedResult;
+    if (std.mem.indexOf(u8, assistant.string, "hello from responses") == null) {
+        std.debug.print("the turn did not land on the Responses route, assistant: {s}\n", .{assistant.string});
+        return error.TestUnexpectedResult;
+    }
+
+    // The chat route is tried at most twice (once per call before the pair is remembered), and never instead of the working one.
+    try testing.expect(stub.requestCount() >= 2);
+    try testing.expect(stub.responsesCount() >= 1);
+    try testing.expect(stub.requestCount() - stub.responsesCount() <= 2);
 }
