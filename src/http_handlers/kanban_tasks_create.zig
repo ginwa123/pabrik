@@ -202,6 +202,7 @@ pub fn kanbanTasksCreateHandler(
         ) orelse auth_common.requestUserConfig(allocator, di.db, di.auth_enabled, req.headers) orelse
             pabrikcore.getLlmConfig(di);
         // An empty profile stays empty: the per-turn cascade resolves `active_profile`, so a later switch applies here too.
+
         // Migration 112 — the agent only sees queue_message on its first turn, so every skill must ride there as a `#Skill <name>` line.
         const queue_message = blk: {
             const base = parsed.queue_message orelse "";
