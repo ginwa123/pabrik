@@ -255,9 +255,7 @@ fn setupDb() !TestCtx {
 }
 
 fn countEvents(db: *database.Db, alloc: std.mem.Allocator, session_id: []const u8) !i64 {
-    var q = try db.query(alloc,
-        "SELECT COUNT(*) FROM session_skill_events WHERE session_id = ?",
-        &.{session_id});
+    var q = try db.query(alloc, "SELECT COUNT(*) FROM session_skill_events WHERE session_id = ?", &.{session_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowMissing;
     defer row.deinit(alloc);
@@ -270,9 +268,7 @@ fn eventCount(
     session_id: []const u8,
     event: []const u8,
 ) !i64 {
-    var q = try db.query(alloc,
-        "SELECT COUNT(*) FROM session_skill_events WHERE session_id = ? AND event = ?",
-        &.{ session_id, event });
+    var q = try db.query(alloc, "SELECT COUNT(*) FROM session_skill_events WHERE session_id = ? AND event = ?", &.{ session_id, event });
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowMissing;
     defer row.deinit(alloc);
@@ -314,9 +310,7 @@ test "recordSkillToolEvents records a successful use_skill as 'loaded' with a co
     defer ctx.db.deinit();
 
     const body = "---\nname: my-skill\n---\n## Procedure\nstep\n";
-    const result = try std.fmt.allocPrint(alloc,
-        "{{\"tool\":\"use_skill\",\"success\":true,\"data\":{{\"skill_name\":\"my-skill\",\"content\":{f},\"loaded\":true}},\"error\":null,\"v\":1}}",
-        .{std.json.fmt(body, .{})});
+    const result = try std.fmt.allocPrint(alloc, "{{\"tool\":\"use_skill\",\"success\":true,\"data\":{{\"skill_name\":\"my-skill\",\"content\":{f},\"loaded\":true}},\"error\":null,\"v\":1}}", .{std.json.fmt(body, .{})});
     defer alloc.free(result);
 
     recordSkillToolEvents(alloc, &ctx.db, null, testArgs(ctx.threaded.io(), "sess_1", "use_skill", result));
@@ -324,9 +318,7 @@ test "recordSkillToolEvents records a successful use_skill as 'loaded' with a co
     try testing.expectEqual(@as(i64, 1), try countEvents(&ctx.db, alloc, "sess_1"));
     try testing.expectEqual(@as(i64, 1), try eventCount(&ctx.db, alloc, "sess_1", "loaded"));
 
-    var q = try ctx.db.query(alloc,
-        "SELECT content_hash, loop_index, llm_history_id, source FROM session_skill_events WHERE session_id = ?",
-        &.{"sess_1"});
+    var q = try ctx.db.query(alloc, "SELECT content_hash, loop_index, llm_history_id, source FROM session_skill_events WHERE session_id = ?", &.{"sess_1"});
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowMissing;
     defer row.deinit(alloc);
@@ -382,9 +374,7 @@ test "recordSkillToolEvents records one 'listed' row per offered skill, across s
     try testing.expectEqual(@as(i64, 3), try eventCount(&ctx.db, alloc, "sess_1", "listed"));
 
     // A `listed` row must NOT claim a body hash — nothing was read.
-    var q = try ctx.db.query(alloc,
-        "SELECT COUNT(*) FROM session_skill_events WHERE session_id = ? AND content_hash = ''",
-        &.{"sess_1"});
+    var q = try ctx.db.query(alloc, "SELECT COUNT(*) FROM session_skill_events WHERE session_id = ? AND content_hash = ''", &.{"sess_1"});
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowMissing;
     defer row.deinit(alloc);
@@ -678,9 +668,7 @@ pub fn claimFact(
     if (db.changes() > 0) return .won;
 
     // We lost the insert.
-    var q = try db.query(allocator,
-        "SELECT verdict_intrinsic FROM skill_eval_facts WHERE skill_key = ? AND content_hash = ? AND context_key = ?",
-        &.{ skill_key, content_hash, context_key });
+    var q = try db.query(allocator, "SELECT verdict_intrinsic FROM skill_eval_facts WHERE skill_key = ? AND content_hash = ? AND context_key = ?", &.{ skill_key, content_hash, context_key });
     defer q.deinit();
     const row = (try q.next()) orelse return .held;
     defer row.deinit(allocator);
@@ -767,7 +755,7 @@ pub fn stealFact(
         \\   SET computed_at = datetime('now')
         \\ WHERE skill_key = ? AND content_hash = ? AND context_key = ?
         \\   AND verdict_intrinsic = 'computing'
-        \\   AND computed_at < datetime('now', ?)
+        \\   AND computed_at < datetime('now', CAST(? AS text))
     , &.{ skill_key, content_hash, context_key, modifier });
     return db.changes() > 0;
 }
@@ -974,7 +962,7 @@ pub fn claimRun(
         \\     COALESCE(NULLIF(?, ''), ''), COALESCE(NULLIF(?, ''), ''), 'running',
         \\     COALESCE(NULLIF(?, ''), ''), COALESCE(NULLIF(?, ''), ''),
         \\     COALESCE(NULLIF(?, ''), ''), COALESCE(NULLIF(?, ''), ''), datetime('now')) ON CONFLICT DO NOTHING
-    // Bind order MUST match the placeholder order in the VALUES clause above
+        // Bind order MUST match the placeholder order in the VALUES clause above
     , &.{ id, session_id, skill_name, scope, trigger, profile, model, cwd, context_key });
     return db.changes() > 0;
 }
@@ -1032,9 +1020,7 @@ pub fn releaseApply(
     db: *database.Db,
     result_id: []const u8,
 ) !void {
-    try db.exec(allocator,
-        "UPDATE skill_eval_results SET applied_at = NULL, apply_action = '' WHERE id = ?",
-        &.{result_id});
+    try db.exec(allocator, "UPDATE skill_eval_results SET applied_at = NULL, apply_action = '' WHERE id = ?", &.{result_id});
 }
 
 /// Mark a verdict as unapplicable because the body moved on.
@@ -1401,9 +1387,7 @@ pub fn sessionSkillSet(
     }
     if (session_id.len == 0) return try out.toOwnedSlice(allocator);
 
-    var q = try db.query(allocator,
-        "SELECT skill_name, event, content_hash, loop_index FROM session_skill_events WHERE session_id = ? ORDER BY created_at ASC",
-        &.{session_id});
+    var q = try db.query(allocator, "SELECT skill_name, event, content_hash, loop_index FROM session_skill_events WHERE session_id = ? ORDER BY created_at ASC", &.{session_id});
     defer q.deinit();
 
     while (try q.next()) |row| {
@@ -1930,7 +1914,8 @@ test "a judge never rewrites a result a human already applied" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
     try seedResultRow(alloc, &ctx.db, "rj3", "update");
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "UPDATE skill_eval_results SET applied_at = datetime('now'), apply_action = 'update' WHERE id = ?",
         &.{"rj3"},
     );

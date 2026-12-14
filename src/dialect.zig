@@ -93,8 +93,7 @@ else
 
 /// sqlite's `pragma_table_info` question — `name`, `cid`, `type`, `notnull`, `dflt_value`, `pk`, `hidden` — answered from `information_schema`, whose spellings …
 pub fn tableColumns(comptime table: []const u8) []const u8 {
-    if (is_postgres) return
-    "(SELECT c.column_name::text AS name, c.ordinal_position AS cid, " ++
+    if (is_postgres) return "(SELECT c.column_name::text AS name, c.ordinal_position AS cid, " ++
         "upper(CASE WHEN c.data_type IN ('character varying', 'character', 'text') THEN 'text' " ++
         "WHEN c.data_type LIKE 'timestamp%' THEN 'timestamp' ELSE c.data_type END) AS type, " ++
         "CASE WHEN c.is_nullable = 'NO' THEN 1 ELSE 0 END AS \"notnull\", " ++
@@ -132,6 +131,7 @@ pub fn foreignKey(comptime clause: []const u8) []const u8 {
 }
 
 /// Postgres spellings of sqlite's two time functions: ~260 statements say `datetime('now')` or `strftime('%s', x)` and mean "now"/"epoch", not a dialect choice.
+// Two datetime overloads exist, so a bound modifier must be cast to text at the call site.
 pub const sqlite_time_functions = if (is_postgres) [_][]const u8{
     \\CREATE OR REPLACE FUNCTION datetime(ts text) RETURNS timestamp
     \\LANGUAGE sql STABLE AS $fn$
