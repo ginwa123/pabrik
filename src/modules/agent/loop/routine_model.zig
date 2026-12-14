@@ -181,7 +181,7 @@ pub fn reclaimStaleRuns(allocator: std.mem.Allocator, db: *Backend, stale_after_
         \\       last_error = ?,
         \\       updated_at = datetime('now')
         \\ WHERE last_status = 'running'
-        \\   AND updated_at <= datetime('now', ?)
+        \\   AND updated_at <= datetime('now', CAST(? AS text))
         \\   AND NOT EXISTS (
         \\       SELECT 1 FROM worker w
         \\        WHERE w.session_id = workspace_routines.id

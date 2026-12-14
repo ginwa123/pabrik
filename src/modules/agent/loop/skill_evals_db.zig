@@ -756,7 +756,7 @@ pub fn stealFact(
         \\   SET computed_at = datetime('now')
         \\ WHERE skill_key = ? AND content_hash = ? AND context_key = ?
         \\   AND verdict_intrinsic = 'computing'
-        \\   AND computed_at < datetime('now', ?)
+        \\   AND computed_at < datetime('now', CAST(? AS text))
     , &.{ skill_key, content_hash, context_key, modifier });
     return db.changes() > 0;
 }

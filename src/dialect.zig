@@ -130,8 +130,9 @@ pub fn foreignKey(comptime clause: []const u8) []const u8 {
     return if (is_postgres) "CHECK (1 = 1)" else clause;
 }
 
+/// Postgres spellings of sqlite's time functions: "now"/"epoch" semantics, not a dialect choice.
 pub const sqlite_time_functions = if (is_postgres) [_][]const u8{
-    // Postgres spellings of sqlite's time functions: "now"/"epoch" semantics, not a dialect choice.
+    // Two datetime overloads exist, so a bound modifier must be cast to text at the call site.
     \\CREATE OR REPLACE FUNCTION datetime(ts text) RETURNS timestamp
     \\LANGUAGE sql STABLE AS $fn$
     \\  SELECT CASE
