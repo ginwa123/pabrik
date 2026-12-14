@@ -48,7 +48,7 @@ fn useCase(
     try di.session_map_lock.lock(io);
     defer di.session_map_lock.unlock(io);
 
-    var entries = std.ArrayList(SessionToClientIdsEntry){ .items = &.{}, .capacity = 0 };
+    var entries = std.ArrayList(SessionToClientIdsEntry).empty;
     errdefer entries.deinit(allocator);
 
     var total_clients: u32 = 0;

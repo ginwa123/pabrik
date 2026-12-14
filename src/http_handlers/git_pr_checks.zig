@@ -1,6 +1,7 @@
 //! `GET /api/git/pr/checks?path=<repo>[&pr=<n|url>][&provider=github]` Two hops, because the question has two levels: 1.
 
 const std = @import("std");
+const compat = @import("../compat.zig");
 const http_response = @import("http_response.zig");
 const pabrik_core = @import("pabrikcore");
 const gserverz = pabrik_core.gserverz;
@@ -142,9 +143,9 @@ fn runChecks(
                     pr_status.setFetchDetail(allocator, fetch_detail, std.fmt.bufPrint(&code_buf, "gh pr checks exited with code {d} (no stderr)", .{code}) catch "gh pr checks failed (no stderr)");
                     return error.FetchFailed;
                 }
-                if (std.ascii.indexOfIgnoreCase(stderr_trimmed, "no check") != null) {
+                if (compat.indexOfIgnoreCase(stderr_trimmed, "no check") != null) {
                     no_checks = true;
-                } else if (std.ascii.indexOfIgnoreCase(stderr_trimmed, "no pull request") != null) {
+                } else if (compat.indexOfIgnoreCase(stderr_trimmed, "no pull request") != null) {
                     return error.NoAssociatedPr;
                 } else {
                     pr_status.setFetchDetail(allocator, fetch_detail, stderr_trimmed);

@@ -1,6 +1,7 @@
 //! The models.dev catalog over HTTP.
 
 const std = @import("std");
+const compat = @import("../compat.zig");
 const http_response = @import("http_response.zig");
 const pabrikcore = @import("pabrikcore");
 const gserverz = pabrikcore.gserverz;
@@ -96,9 +97,9 @@ fn rowLessThan(_: void, a: Row, b: Row) bool {
 
 fn rowMatches(row: Row, q: []const u8) bool {
     if (q.len == 0) return true;
-    if (std.ascii.indexOfIgnoreCase(row.model_id, q) != null) return true;
-    if (std.ascii.indexOfIgnoreCase(row.model_name, q) != null) return true;
-    return std.ascii.indexOfIgnoreCase(row.provider_id, q) != null;
+    if (compat.indexOfIgnoreCase(row.model_id, q) != null) return true;
+    if (compat.indexOfIgnoreCase(row.model_name, q) != null) return true;
+    return compat.indexOfIgnoreCase(row.provider_id, q) != null;
 }
 
 const CliListing = struct {
@@ -215,8 +216,8 @@ pub fn modelsCatalogHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest
                     if (p.len > 0 and !std.ascii.eqlIgnoreCase(p, m.provider_id)) continue;
                 }
                 if (q.len > 0) {
-                    const in_id = std.ascii.indexOfIgnoreCase(m.model_id, q) != null;
-                    const in_name = std.ascii.indexOfIgnoreCase(m.model_name, q) != null;
+                    const in_id = compat.indexOfIgnoreCase(m.model_id, q) != null;
+                    const in_name = compat.indexOfIgnoreCase(m.model_name, q) != null;
                     if (!in_id and !in_name) continue;
                 }
                 try rows.append(allocator, .{

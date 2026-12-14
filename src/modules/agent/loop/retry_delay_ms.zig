@@ -109,7 +109,7 @@ fn teardownDb(s: *@TypeOf(setupDb() catch @panic("setupDb failed in the retry_de
 }
 
 test "retryDelayMs does not panic over 200 calls with delay_ms = 1 (race-window stress)" {
-    if (builtin.mode != .Debug) return error.SkipZigTest;
+    if (builtin.mode != .debug) return error.SkipZigTest;
 
     var s = try setupDb();
     defer teardownDb(&s);

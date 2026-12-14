@@ -1,4 +1,5 @@
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 const schemas = @import("schemas.zig");
 const ToolProperty = schemas.ToolProperty;
 const ToolParameters = schemas.ToolParameters;
@@ -315,15 +316,15 @@ const VIEW_MAX_OUTPUT_BYTES: usize = 64 * 1024;
 /// Whether a non-zero-exit stderr means "that PR/MR does not exist" rather than "the lookup blew up".
 fn isNotFoundStderr(stderr: []const u8, provider: PrProvider) bool {
     if (std.mem.indexOf(u8, stderr, "404") != null) return true;
-    if (std.ascii.indexOfIgnoreCase(stderr, "not found") != null) return true;
-    if (std.ascii.indexOfIgnoreCase(stderr, "could not find") != null) return true;
-    if (std.ascii.indexOfIgnoreCase(stderr, "no open") != null) return true;
+    if (compat.indexOfIgnoreCase(stderr, "not found") != null) return true;
+    if (compat.indexOfIgnoreCase(stderr, "could not find") != null) return true;
+    if (compat.indexOfIgnoreCase(stderr, "no open") != null) return true;
     return switch (provider) {
-        .github => std.ascii.indexOfIgnoreCase(stderr, "no pull request") != null or
-            std.ascii.indexOfIgnoreCase(stderr, "no pull requests found") != null,
-        .gitlab => std.ascii.indexOfIgnoreCase(stderr, "no merge request") != null or
-            std.ascii.indexOfIgnoreCase(stderr, "no merge requests found") != null or
-            std.ascii.indexOfIgnoreCase(stderr, "no mr found") != null,
+        .github => compat.indexOfIgnoreCase(stderr, "no pull request") != null or
+            compat.indexOfIgnoreCase(stderr, "no pull requests found") != null,
+        .gitlab => compat.indexOfIgnoreCase(stderr, "no merge request") != null or
+            compat.indexOfIgnoreCase(stderr, "no merge requests found") != null or
+            compat.indexOfIgnoreCase(stderr, "no mr found") != null,
         .generic => false,
     };
 }
