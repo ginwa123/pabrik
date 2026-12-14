@@ -31,8 +31,7 @@ pub const CliArgs = struct {
     oidc_redirect_url: ?[]const u8 = null,
     /// Space-separated scopes; defaults to `openid profile email`.
     oidc_scopes: ?[]const u8 = null,
-    /// Endpoint overrides: an ingress-facing authorize URL plus in-cluster
-    /// token/userinfo URLs when the pod cannot reach the public origin.
+    /// Endpoint overrides: an ingress-facing authorize URL plus in-cluster token/userinfo URLs when the pod cannot reach the public origin.
     oidc_authorization_url: ?[]const u8 = null,
     oidc_token_url: ?[]const u8 = null,
     oidc_userinfo_url: ?[]const u8 = null,
@@ -180,15 +179,15 @@ test "parse: no arguments yields the documented defaults" {
 
 test "parse: --host and the OIDC flags store their values" {
     const argv = [_][]const u8{
-        "--host",                    "0.0.0.0",
-        "--auth-oidc-issuer",        "https://casdoor.example.com",
-        "--auth-oidc-client-id",     "pabrik",
-        "--auth-oidc-client-secret", "s3cret",
-        "--auth-oidc-redirect-url",  "https://pabrik.example.com/api/auth/oidc/callback",
-        "--auth-oidc-scopes",        "openid email",
+        "--host",                        "0.0.0.0",
+        "--auth-oidc-issuer",            "https://casdoor.example.com",
+        "--auth-oidc-client-id",         "pabrik",
+        "--auth-oidc-client-secret",     "s3cret",
+        "--auth-oidc-redirect-url",      "https://pabrik.example.com/api/auth/oidc/callback",
+        "--auth-oidc-scopes",            "openid email",
         "--auth-oidc-authorization-url", "https://casdoor.example.com/login/oauth/authorize",
-        "--auth-oidc-token-url",     "http://casdoor.casdoor.svc.cluster.local:8000/api/login/oauth/access_token",
-        "--auth-oidc-userinfo-url",  "http://casdoor.casdoor.svc.cluster.local:8000/api/userinfo",
+        "--auth-oidc-token-url",         "http://casdoor.casdoor.svc.cluster.local:8000/api/login/oauth/access_token",
+        "--auth-oidc-userinfo-url",      "http://casdoor.casdoor.svc.cluster.local:8000/api/userinfo",
     };
     var args: CliArgs = .{};
     defer freeParsed(testing.allocator, args);

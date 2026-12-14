@@ -1,15 +1,4 @@
-//! Casdoor (or any OIDC provider) single sign-on for `--auth` mode.
-//!
-//! Three open endpoints, registered beside the password login:
-//!   GET /api/auth/oidc/status    -> { enabled }   (the web app hides the button)
-//!   GET /api/auth/oidc/login     -> 302 to the provider (state + PKCE in a cookie)
-//!   GET /api/auth/oidc/callback  -> exchange code, provision user, mint session
-//!
-//! The identity is read from the provider's userinfo endpoint (a back-channel
-//! call with the access token), falling back to the id_token claims when the
-//! provider has no userinfo endpoint. The local `pabrik_session` cookie is the
-//! same one password login mints, so everything downstream (middleware, per-user
-//! isolation) is unchanged.
+//! Casdoor (or any OIDC provider) single sign-on for `--auth` mode. Three open endpoints, registered beside the password login: GET /api/auth/oidc/status    -> { enabled }   (the web app hides the button) GET /api/auth/oidc/login     -> 302 to the provider (state + PKCE in a cookie) GET /api/auth/oidc/callback  -> exchange code, provision user, mint session The identity is read from the provider's userinfo endpoint (a back-channel call with the access token), falling back to the id_token claims when the provider has no userinfo endpoint. The local `pabrik_session` cookie is the same one password login mints, so everything downstream (middleware, per-user isolation) is unchanged.
 
 const std = @import("std");
 const pabrikcore = @import("pabrikcore");
@@ -62,8 +51,7 @@ fn failRedirect(res: gserverz.HttpResponse, reason: []const u8) !gserverz.HttpRe
     return res.redirect(location);
 }
 
-/// `GET /api/auth/oidc/status` — lets the login page decide whether to show the
-/// SSO button. Always 200; `enabled` is false without OIDC configuration.
+/// `GET /api/auth/oidc/status` — lets the login page decide whether to show the SSO button. Always 200; `enabled` is false without OIDC configuration.
 pub fn authOidcStatusHandler(
     ctx: gserverz.HttpContext,
     req: gserverz.HttpRequest,
@@ -106,8 +94,7 @@ pub fn authOidcLoginHandler(
         challenge,
     );
     const cookie = try cookieValue(allocator, signed, isSecure(req.headers));
-    // NOTE: `redirect` has no prior headers to keep, but the cookie must be set
-    // on the response we return.
+    // NOTE: `redirect` has no prior headers to keep, but the cookie must be set on the response we return.
     return res.redirect(url).withHeader("Set-Cookie", cookie);
 }
 
@@ -173,8 +160,7 @@ pub fn authOidcCallbackHandler(
     const raw_token = auth_common.mintSession(allocator, ctx.io, di.db, user.id) catch
         return failRedirect(res, "oidc_session_failed");
 
-    // Same provisioning as password login: an account with no workspace would
-    // land on an empty sidebar.
+    // Same provisioning as password login: an account with no workspace would land on an empty sidebar.
     const provisioned = provisioning.ensureDefaultWorkspace(
         allocator,
         di.db,
@@ -195,9 +181,7 @@ pub fn authOidcCallbackHandler(
 
 // ─── Provider calls ──────────────────────────────────────────────────────────
 
-/// The provider endpoints, with `--auth-oidc-*-url` overrides applied.
-/// Discovery is fetched once and cached on the App; the strings live for the
-/// process. When all three endpoints are overridden no network call is needed.
+/// The provider endpoints, with `--auth-oidc-*-url` overrides applied. Discovery is fetched once and cached on the App; the strings live for the process. When all three endpoints are overridden no network call is needed.
 fn getDiscovery(allocator: std.mem.Allocator) !oidc.Discovery {
     const di = try pabrikcore.getSingleton();
     const cfg = di.auth_oidc orelse return error.OidcNotConfigured;
@@ -254,9 +238,7 @@ fn parseToken(allocator: std.mem.Allocator, body: []const u8) !TokenResponse {
     return parsed;
 }
 
-/// userinfo first (a back-channel call with the access token), id_token claims
-/// second (no signature check is needed: the token came straight from the
-/// provider's token endpoint, never from the browser).
+/// userinfo first (a back-channel call with the access token), id_token claims second (no signature check is needed: the token came straight from the provider's token endpoint, never from the browser).
 fn fetchIdentity(
     allocator: std.mem.Allocator,
     client: *http_client.Client,

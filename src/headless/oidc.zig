@@ -1,16 +1,11 @@
-//! `pabrik headless oidc` — exercise the OIDC helpers with no HTTP server.
-//!
-//! `discover` prints the provider metadata; `authorize-url` prints the exact
-//! URL the browser is redirected to, using the same `modules/config/oidc.zig`
-//! helpers as `/api/auth/oidc/login`.
+//! `pabrik headless oidc` — exercise the OIDC helpers with no HTTP server. `discover` prints the provider metadata; `authorize-url` prints the exact URL the browser is redirected to, using the same `modules/config/oidc.zig` helpers as `/api/auth/oidc/login`.
 
 const std = @import("std");
 const oidc = @import("../modules/config/oidc.zig");
 const args_mod = @import("args.zig");
 const http_client = @import("kabelweb").client;
 
-/// Returns one machine-readable line: a JSON object for `discover`, the URL
-/// for `authorize-url`. The caller owns the returned slice.
+/// Returns one machine-readable line: a JSON object for `discover`, the URL for `authorize-url`. The caller owns the returned slice.
 pub fn run(allocator: std.mem.Allocator, io: std.Io, a: args_mod.OidcArgs) ![]u8 {
     // Everything except the returned line is temporary.
     var arena = std.heap.ArenaAllocator.init(allocator);

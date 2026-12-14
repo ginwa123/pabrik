@@ -24,8 +24,7 @@ pub const clearCookieValue = auth_core.clearCookieValue;
 pub fn isAuthExempt(path: []const u8) bool {
     if (std.mem.eql(u8, path, "/api/auth/login")) return true;
     if (std.mem.eql(u8, path, "/api/auth/logout")) return true;
-    // SSO: the browser arrives without a session cookie, so these three are
-    // open by construction (the callback validates the signed state cookie).
+    // SSO: the browser arrives without a session cookie, so these three are open by construction (the callback validates the signed state cookie).
     if (std.mem.eql(u8, path, "/api/auth/oidc/login")) return true;
     if (std.mem.eql(u8, path, "/api/auth/oidc/callback")) return true;
     if (std.mem.eql(u8, path, "/api/auth/oidc/status")) return true;

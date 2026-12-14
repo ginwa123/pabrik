@@ -236,10 +236,7 @@ pub fn main(init: std.process.Init) !void {
     // Where this database lives, so the transcript archiver puts `archive.db` beside it instead of guessing a directory.
     ctxParent.db_path = if (db_handles.target.backend == .sqlite) db_handles.target.sqlite_path else "";
 
-    // Flags win, then the environment (a Kubernetes Secret sets these without
-    // putting them in argv). `--auth-oidc-issuer/client-id/client-secret` are
-    // one unit: any subset is a boot error, and the complete set turns auth on
-    // exactly like `--auth`.
+    // Flags win, then the environment (a Kubernetes Secret sets these without putting them in argv). `--auth-oidc-issuer/client-id/client-secret` are one unit: any subset is a boot error, and the complete set turns auth on exactly like `--auth`.
     const oidc_issuer = cli.oidc_issuer orelse environment.get("PABRIK_OIDC_ISSUER");
     const oidc_client_id = cli.oidc_client_id orelse environment.get("PABRIK_OIDC_CLIENT_ID");
     const oidc_client_secret = cli.oidc_client_secret orelse environment.get("PABRIK_OIDC_CLIENT_SECRET");
@@ -317,8 +314,7 @@ pub fn main(init: std.process.Init) !void {
         std.log.info("web launch: browser mode on http://127.0.0.1:{d}/", .{port});
     }
 
-    // Loopback by default; a container sets `--host 0.0.0.0` (or PABRIK_HOST)
-    // so the Service and kubelet probes can reach the process.
+    // Loopback by default; a container sets `--host 0.0.0.0` (or PABRIK_HOST) so the Service and kubelet probes can reach the process.
     const bind_host = cli.host orelse environment.get("PABRIK_HOST") orelse "127.0.0.1";
     const address = blk: {
         const first = gserverz.Address.init(bind_host, port) catch |err| switch (err) {

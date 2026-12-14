@@ -118,8 +118,7 @@ pub const McpOAuthArgs = struct {
     state: []const u8 = "",
 };
 
-/// The OIDC verbs: fetch provider metadata, or build the authorization URL a
-/// browser would be sent to. Both reuse the production `oidc` helpers.
+/// The OIDC verbs: fetch provider metadata, or build the authorization URL a browser would be sent to. Both reuse the production `oidc` helpers.
 pub const OidcOp = enum {
     discover,
     authorize_url,

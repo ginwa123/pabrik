@@ -1,14 +1,4 @@
-//! OIDC single sign-on helpers shared by the HTTP handlers and the App context.
-//!
-//! The flow is the standard authorization-code one with PKCE:
-//!   1. `/api/auth/oidc/login` mints a state + verifier, signs them into a short
-//!      lived cookie and redirects to the provider's authorization endpoint.
-//!   2. `/api/auth/oidc/callback` verifies that cookie, exchanges the code at the
-//!      token endpoint, reads the userinfo endpoint, then provisions/maps a local
-//!      user and mints the ordinary `pabrik_session` cookie.
-//!
-//! Nothing here touches the network or the database: every function is pure so
-//! the handlers stay thin and the tricky parts (PKCE, signed state) are testable.
+//! OIDC single sign-on helpers shared by the HTTP handlers and the App context. The flow is the standard authorization-code one with PKCE: 1. `/api/auth/oidc/login` mints a state + verifier, signs them into a short lived cookie and redirects to the provider's authorization endpoint. 2. `/api/auth/oidc/callback` verifies that cookie, exchanges the code at the token endpoint, reads the userinfo endpoint, then provisions/maps a local user and mints the ordinary `pabrik_session` cookie. Nothing here touches the network or the database: every function is pure so the handlers stay thin and the tricky parts (PKCE, signed state) are testable.
 
 const std = @import("std");
 
@@ -22,10 +12,7 @@ pub const OidcConfig = struct {
     /// Explicit callback URL; when null the handler derives it from the request.
     redirect_url: ?[]const u8 = null,
     scopes: []const u8 = default_scopes,
-    /// Endpoint overrides. An ingress terminates TLS and the browser reaches
-    /// the provider's public origin, while the pod often cannot: the
-    /// authorization URL stays public, token/userinfo go to the in-cluster
-    /// Service. Unset fields come from discovery.
+    /// Endpoint overrides. An ingress terminates TLS and the browser reaches the provider's public origin, while the pod often cannot: the authorization URL stays public, token/userinfo go to the in-cluster Service. Unset fields come from discovery.
     authorization_url: ?[]const u8 = null,
     token_url: ?[]const u8 = null,
     userinfo_url: ?[]const u8 = null,
@@ -78,8 +65,7 @@ pub fn parseDiscovery(allocator: std.mem.Allocator, body: []const u8) !Discovery
     };
 }
 
-/// RFC 3986 percent-encoding: unreserved characters pass through, everything
-/// else becomes `%XX`. A space is `%20` (query strings here are not forms).
+/// RFC 3986 percent-encoding: unreserved characters pass through, everything else becomes `%XX`. A space is `%20` (query strings here are not forms).
 pub fn percentEncode(allocator: std.mem.Allocator, text: []const u8) ![]u8 {
     const hex = "0123456789ABCDEF";
     var out: std.ArrayList(u8) = .empty;
@@ -94,8 +80,7 @@ pub fn percentEncode(allocator: std.mem.Allocator, text: []const u8) ![]u8 {
     return out.toOwnedSlice(allocator);
 }
 
-/// Build the provider authorization URL. Every value is encoded here, so the
-/// caller passes raw text.
+/// Build the provider authorization URL. Every value is encoded here, so the caller passes raw text.
 pub fn buildAuthorizeUrl(
     allocator: std.mem.Allocator,
     authorization_endpoint: []const u8,
@@ -162,8 +147,7 @@ fn hmac(secret: []const u8, message: []const u8) [32]u8 {
     return mac;
 }
 
-/// Sign `{state, verifier, next}` into one cookie value:
-/// `base64url(payload) "." base64url(HMAC-SHA256(secret, payload))`.
+/// Sign `{state, verifier, next}` into one cookie value: `base64url(payload) "." base64url(HMAC-SHA256(secret, payload))`.
 pub fn signState(allocator: std.mem.Allocator, secret: []const u8, value: State) ![]u8 {
     const payload = try std.fmt.allocPrint(allocator, "{s}\n{s}\n{s}", .{ value.state, value.verifier, value.next });
     defer allocator.free(payload);
@@ -175,8 +159,7 @@ pub fn signState(allocator: std.mem.Allocator, secret: []const u8, value: State)
     return std.fmt.allocPrint(allocator, "{s}.{s}", .{ e_payload, e_mac });
 }
 
-/// Verify and decode a cookie produced by `signState`. Returns null for any
-/// malformed or tampered value; never distinguishes which check failed.
+/// Verify and decode a cookie produced by `signState`. Returns null for any malformed or tampered value; never distinguishes which check failed.
 pub fn verifyState(allocator: std.mem.Allocator, secret: []const u8, cookie: []const u8) !?State {
     const dot = std.mem.indexOfScalar(u8, cookie, '.') orelse return null;
     const e_payload = cookie[0..dot];
@@ -215,17 +198,14 @@ pub fn freeState(allocator: std.mem.Allocator, value: State) void {
     allocator.free(value.next);
 }
 
-/// Only same-origin paths may be carried through the login redirect: an
-/// absolute URL here would turn the login endpoint into an open redirect.
+/// Only same-origin paths may be carried through the login redirect: an absolute URL here would turn the login endpoint into an open redirect.
 pub fn safeNext(next: []const u8) []const u8 {
     if (next.len == 0 or next[0] != '/') return "/app";
     if (std.mem.startsWith(u8, next, "//")) return "/app";
     return next;
 }
 
-/// Derive the callback URL from the request when `--auth-oidc-redirect-url`
-/// is not set. An ingress terminates TLS, so the forwarded headers win over
-/// the plain HTTP request the process actually sees.
+/// Derive the callback URL from the request when `--auth-oidc-redirect-url` is not set. An ingress terminates TLS, so the forwarded headers win over the plain HTTP request the process actually sees.
 pub fn redirectUrl(
     allocator: std.mem.Allocator,
     configured: ?[]const u8,

@@ -658,8 +658,7 @@ fn runMcpOAuth(
     backend.finish(0);
 }
 
-/// `pabrik headless oidc {discover,authorize-url}`: pure provider inspection,
-/// no database and no server.
+/// `pabrik headless oidc {discover,authorize-url}`: pure provider inspection, no database and no server.
 fn runOidc(allocator: std.mem.Allocator, io: std.Io, a: headless.args.OidcArgs) !void {
     const line = headless.oidc.run(allocator, io, a) catch |err| {
         std.log.err("headless: oidc {s} failed: {s}", .{ @tagName(a.op), @errorName(err) });

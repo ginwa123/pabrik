@@ -28,15 +28,13 @@ pub fn parseSessionToken(headers: anytype) ?[]const u8 {
     return parseCookie(headers, cookie_name);
 }
 
-/// The `auth_sessions.expires_at` expression: TIMESTAMP arithmetic the
-/// backend understands (sqlite has `datetime()`, postgres has intervals).
+/// The `auth_sessions.expires_at` expression: TIMESTAMP arithmetic the backend understands (sqlite has `datetime()`, postgres has intervals).
 pub const session_expiry_sql: []const u8 = if (database.backend_is_postgres)
     "(now() AT TIME ZONE 'UTC') + interval '30 days'"
 else
     "datetime('now', '+30 days')";
 
-/// Insert a fresh `auth_sessions` row for `user_id` and return the RAW cookie
-/// token (only its SHA-256 is stored). The caller owns the returned slice.
+/// Insert a fresh `auth_sessions` row for `user_id` and return the RAW cookie token (only its SHA-256 is stored). The caller owns the returned slice.
 pub fn mintSession(
     allocator: std.mem.Allocator,
     io: std.Io,
