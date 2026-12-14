@@ -1,6 +1,7 @@
 //! `POST /api/llm/message/restore`.
 
 const std = @import("std");
+const compat = @import("../compat.zig");
 const http_response = @import("http_response.zig");
 const pabrikcore = @import("pabrikcore");
 const test_db = pabrikcore.test_db;
@@ -134,7 +135,7 @@ test "useCase: an empty id is RowRequired" {
     defer ctx.db.deinit();
     defer ctx.threaded.deinit();
     var row: llm_history.MessageRow = undefined;
-    inline for (std.meta.fields(llm_history.MessageRow)) |f| @field(row, f.name) = "";
+    inline for (compat.structFields(llm_history.MessageRow)) |f| @field(row, f.name) = "";
     try testing.expectError(error.RowRequired, useCase(testing.allocator, &ctx.db, .{ .row = row }));
 }
 
@@ -157,7 +158,7 @@ test "useCase: restores a deleted row byte-identical, including usage_json" {
     const after = (try llm_history.getMessageRow(testing.allocator, &ctx.db, "m1")).?;
     defer llm_history.freeMessageRow(testing.allocator, &after);
 
-    inline for (std.meta.fields(llm_history.MessageRow)) |f| {
+    inline for (compat.structFields(llm_history.MessageRow)) |f| {
         try testing.expectEqualStrings(@field(before, f.name), @field(after, f.name));
     }
 }
