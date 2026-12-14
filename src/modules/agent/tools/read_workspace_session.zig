@@ -829,7 +829,7 @@ fn setupDb() !TestCtx {
         \\  is_feed_to_llm INTEGER DEFAULT 1,
         \\  agent TEXT,
         \\  created_at_nano 
-        ++ pabrikcore.dialect.epoch_default ++
+    ++ pabrikcore.dialect.epoch_default ++
         \\,
         \\  created_iso TEXT DEFAULT CURRENT_TIMESTAMP
         \\)
@@ -1276,4 +1276,3 @@ pub fn execReadWorkspaceSession(ctx: ToolExecContext, tc: agent.ToolCall) !ToolE
     const output = try wrapToolOutput(ctx.allocator, "read_workspace_session", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

@@ -287,8 +287,6 @@ pub fn spawn(
     };
 }
 
-
-
 comptime {
     // Quiet the unused-import warning if the platform branch below is empty for the current target.
     _ = builtin;

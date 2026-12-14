@@ -123,7 +123,8 @@ pub fn sessionMarkTouchedHandler(
         defer if (stamp_owner) |o| allocator.free(o);
         if (stamp_owner) |o| {
             if (!auth_common.isSharedOwner(o)) {
-                _ = di.db.exec(allocator,
+                _ = di.db.exec(
+                    allocator,
                     "UPDATE sessions SET user_id = ? WHERE id = ? AND (user_id IS NULL OR user_id = '' OR user_id = 'user_system')",
                     &[_][]const u8{ o, session_id },
                 ) catch {};

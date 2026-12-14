@@ -267,23 +267,24 @@ pub fn combineVerdict(intrinsic: Verdict, validation: skill_evals_db.Validation)
 
 const testing = std.testing;
 
-const valid_body = \\{
-\\  "skill_name": "chatview-empty-state-gate",
-\\  "verdict": "keep",
-\\  "confidence": 0.8,
-\\  "freshness": 3,
-\\  "accuracy": 3,
-\\  "duplication": 1,
-\\  "relevance": 3,
-\\  "used": 2,
-\\  "helpfulness": 3,
-\\  "findings": [
-\\    {"dimension": "relevance", "severity": "low", "claim": "was the right skill", "evidence": "the task was to fix an empty chat state"}
-\\  ],
-\\  "proposed_content": "",
-\\  "merge_target": "",
-\\  "rationale": "the body matches the code and the task was exactly this"
-\\}
+const valid_body =
+    \\{
+    \\  "skill_name": "chatview-empty-state-gate",
+    \\  "verdict": "keep",
+    \\  "confidence": 0.8,
+    \\  "freshness": 3,
+    \\  "accuracy": 3,
+    \\  "duplication": 1,
+    \\  "relevance": 3,
+    \\  "used": 2,
+    \\  "helpfulness": 3,
+    \\  "findings": [
+    \\    {"dimension": "relevance", "severity": "low", "claim": "was the right skill", "evidence": "the task was to fix an empty chat state"}
+    \\  ],
+    \\  "proposed_content": "",
+    \\  "merge_target": "",
+    \\  "rationale": "the body matches the code and the task was exactly this"
+    \\}
 ;
 
 test "the parser accepts a bare JSON object" {
@@ -524,9 +525,9 @@ test "the prompt names the skill, states the task, and pins the output shape" {
 
     // Every field the parser reads must be named in the prompt.
     for ([_][]const u8{
-        "skill_name", "verdict",   "confidence",      "freshness", "accuracy",
-        "duplication", "relevance", "used",           "helpfulness", "findings",
-        "dimension",  "severity",  "claim",           "evidence",    "proposed_content",
+        "skill_name",   "verdict",   "confidence", "freshness",   "accuracy",
+        "duplication",  "relevance", "used",       "helpfulness", "findings",
+        "dimension",    "severity",  "claim",      "evidence",    "proposed_content",
         "merge_target", "rationale",
     }) |field| {
         if (std.mem.indexOf(u8, prompt, field) == null) {

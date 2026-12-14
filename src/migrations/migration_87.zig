@@ -20,12 +20,10 @@ pub const Migration087CreateAgentRoutines = struct {
             \\    description TEXT NOT NULL DEFAULT '',
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_routines_workspace_item_id ON agent_routines(workspace_item_id)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_routines_workspace_item_id ON agent_routines(workspace_item_id)", &[_][]const u8{});
 
         try db.exec(allocator,
             \\CREATE TABLE IF NOT EXISTS agent_routine_knowledges (
@@ -37,15 +35,11 @@ pub const Migration087CreateAgentRoutines = struct {
             \\    position INTEGER NOT NULL DEFAULT 0,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (routine_id) REFERENCES agent_routines(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (routine_id) REFERENCES agent_routines(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_routine_knowledges_routine_id ON agent_routine_knowledges(routine_id)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_routine_knowledges_routine_position ON agent_routine_knowledges(routine_id, position DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_routine_knowledges_routine_id ON agent_routine_knowledges(routine_id)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_routine_knowledges_routine_position ON agent_routine_knowledges(routine_id, position DESC)", &[_][]const u8{});
 
         try db.exec(allocator,
             \\CREATE TABLE IF NOT EXISTS agent_routine_system_prompt (
@@ -56,15 +50,11 @@ pub const Migration087CreateAgentRoutines = struct {
             \\    position INTEGER NOT NULL DEFAULT 0,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (routine_id) REFERENCES agent_routines(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (routine_id) REFERENCES agent_routines(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_routine_system_prompt_routine_id ON agent_routine_system_prompt(routine_id)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_routine_system_prompt_routine_position ON agent_routine_system_prompt(routine_id, position DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_routine_system_prompt_routine_id ON agent_routine_system_prompt(routine_id)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_routine_system_prompt_routine_position ON agent_routine_system_prompt(routine_id, position DESC)", &[_][]const u8{});
 
         try db.exec(allocator,
             \\CREATE TABLE IF NOT EXISTS agent_routine_tools (
@@ -73,21 +63,15 @@ pub const Migration087CreateAgentRoutines = struct {
             \\    tool_name TEXT NOT NULL,
             \\    enabled INTEGER NOT NULL DEFAULT 1,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (routine_id) REFERENCES agent_routines(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (routine_id) REFERENCES agent_routines(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_routine_tools_routine_id ON agent_routine_tools(routine_id)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_agent_routine_tools_routine_tool ON agent_routine_tools(routine_id, tool_name)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_routine_tools_routine_id ON agent_routine_tools(routine_id)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE UNIQUE INDEX IF NOT EXISTS uq_agent_routine_tools_routine_tool ON agent_routine_tools(routine_id, tool_name)", &[_][]const u8{});
 
         // Backfill parent rows for routines predating this migration.
         if (try dialect.tableExists(.{ .db = db }, allocator, "workspace_items")) {
-            try db.exec(allocator,
-                dialect.insert_ignore_prefix ++ " INTO agent_routines (id, workspace_item_id) SELECT id, id FROM workspace_items WHERE item_type = 'routine'" ++ dialect.conflict_ignore,
-                &[_][]const u8{});
+            try db.exec(allocator, dialect.insert_ignore_prefix ++ " INTO agent_routines (id, workspace_item_id) SELECT id, id FROM workspace_items WHERE item_type = 'routine'" ++ dialect.conflict_ignore, &[_][]const u8{});
         }
     }
 };

@@ -26,7 +26,7 @@ pub const Migration056UpgradeDesignPagesToFileModel = struct {
             \\    position INTEGER NOT NULL DEFAULT 0,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
 
@@ -54,24 +54,27 @@ pub const Migration056UpgradeDesignPagesToFileModel = struct {
             \\    position INTEGER NOT NULL DEFAULT 0,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (page_id) REFERENCES design_pages(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (page_id) REFERENCES design_pages(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
 
         // Indexes.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_design_pages_item_name " ++
-            "ON design_pages(workspace_item_id, name)",
+                "ON design_pages(workspace_item_id, name)",
             &[_][]const u8{},
         );
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_design_pages_item_position " ++
-            "ON design_pages(workspace_item_id, position)",
+                "ON design_pages(workspace_item_id, position)",
             &[_][]const u8{},
         );
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_design_page_elements_page_z_pos " ++
-            "ON design_page_elements(page_id, z_index, position)",
+                "ON design_page_elements(page_id, z_index, position)",
             &[_][]const u8{},
         );
 

@@ -89,9 +89,7 @@ test "deleteQueuedMessage removes the matching (session_id, id) row" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')", &.{});
 
     try deleteQueuedMessage(.{
         .allocator = testing.allocator,
@@ -185,9 +183,7 @@ test "deleteQueuedMessage with is_emit_sse=true and event_bus=null is a safe no-
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')", &.{});
 
     try deleteQueuedMessage(.{
         .allocator = testing.allocator,

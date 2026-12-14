@@ -62,7 +62,8 @@ fn useCase(
     const handle: agent_db.DbOrTx = .{ .db = db };
 
     // Validate item exists + is an agent.
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT item_type FROM workspace_items WHERE id = ?",
         &[_][]const u8{input.item_id},
     ) catch return error.LookupFailed;
@@ -164,24 +165,28 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // See agent_knowledge_delete.zig for why we re-create workspace_items with the full shape instead of relying on Migration 001.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
     try Migration116.up(&db, testing.allocator);
 
     // Seed: 1 workspace_item of type 'agent' + matching agents row.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', 'old description')",
         &[_][]const u8{},
     );
 
     // Add a kanban-type workspace_item to verify the NotAnAgent path.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_kanban', 'ws_1', 'kanban', 'A kanban')",
         &[_][]const u8{},
     );
@@ -272,7 +277,8 @@ test "useCase: happy path updates description and returns Agent" {
     try testing.expectEqualStrings("freshly updated", output.agent.description);
 
     // Verify persistence with a fresh query.
-    var q = try ctx.db.query(alloc,
+    var q = try ctx.db.query(
+        alloc,
         "SELECT description FROM agent_configs WHERE id = 'ws_item_1'",
         &[_][]const u8{},
     );

@@ -27,9 +27,7 @@ pub const Migration104AddSessionPinned = struct {
             "pinned_position",
             "pinned_position INTEGER NOT NULL DEFAULT 0",
         );
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_sessions_pinned " ++
-            "ON sessions(is_pinned DESC, pinned_position DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_sessions_pinned " ++
+            "ON sessions(is_pinned DESC, pinned_position DESC)", &[_][]const u8{});
     }
 };

@@ -177,7 +177,7 @@ fn setupDb() !struct { db: database.Db, threaded: std.Io.Threaded } {
         \\    session_id TEXT,
         \\    model TEXT,
         \\    created_at_nano 
-        ++ pabrikcore.dialect.epoch_type ++
+    ++ pabrikcore.dialect.epoch_type ++
         \\,
         \\    response_content TEXT,
         \\    finish_reason TEXT,

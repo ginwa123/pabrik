@@ -5,10 +5,7 @@ const database = pabrikcore.database;
 const llm_history = @import("llm_history.zig");
 const design_model = @import("design_model.zig");
 
-
 const MAX_DESIGN_PAGES: u32 = 10;
-
-
 
 /// Render the "Design Canvas" markdown block — workflow expectations for the LLM when the session's parent item is a design canvas (`item_type === 'design'`).
 pub fn buildDesignCanvasPrompt(

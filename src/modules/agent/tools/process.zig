@@ -477,4 +477,3 @@ pub fn execProcess(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResult {
     const output = try wrapToolOutput(ctx.allocator, "process", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

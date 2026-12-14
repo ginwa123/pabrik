@@ -78,46 +78,24 @@ pub const Migration077AddUsersAndRbacSchema = struct {
         );
 
         // 6. Indexes — 6 total. CREATE INDEX IF NOT EXISTS is idempotent.
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_user_companies_slug ON user_companies(slug)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_user_companies_active ON user_companies(is_active)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_user_company_members_user ON user_company_members(user_id)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_user_company_members_company ON user_company_members(user_company_id)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_workspaces_user_id ON workspaces(user_id)",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)",
-            &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_user_companies_slug ON user_companies(slug)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_user_companies_active ON user_companies(is_active)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_user_company_members_user ON user_company_members(user_id)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_user_company_members_company ON user_company_members(user_company_id)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_workspaces_user_id ON workspaces(user_id)", &[_][]const u8{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)", &[_][]const u8{});
 
         // 7.
-        try tx.exec(allocator,
-            dialect.insert_ignore_prefix ++
-                " INTO users (id, email, name, password_hash, role, is_active) " ++
-                "VALUES ('user_system', 'system@local', 'System', '!disabled', 'admin', 0)" ++
-                dialect.conflict_ignore,
-            &[_][]const u8{});
+        try tx.exec(allocator, dialect.insert_ignore_prefix ++
+            " INTO users (id, email, name, password_hash, role, is_active) " ++
+            "VALUES ('user_system', 'system@local', 'System', '!disabled', 'admin', 0)" ++
+            dialect.conflict_ignore, &[_][]const u8{});
 
         // 8.
-        try tx.exec(allocator,
-            "UPDATE workspaces SET user_id = 'user_system' WHERE user_id IS NULL",
-            &[_][]const u8{});
-        try tx.exec(allocator,
-            "UPDATE sessions SET user_id = 'user_system' WHERE user_id IS NULL",
-            &[_][]const u8{});
+        try tx.exec(allocator, "UPDATE workspaces SET user_id = 'user_system' WHERE user_id IS NULL", &[_][]const u8{});
+        try tx.exec(allocator, "UPDATE sessions SET user_id = 'user_system' WHERE user_id IS NULL", &[_][]const u8{});
 
         // Commit the transaction. After this, the new schema is durable.
         try tx.commit();

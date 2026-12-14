@@ -39,16 +39,15 @@ fn setupDb() !TestCtx {
     var db: database.Db = .{};
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
-    try db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
-        &[_][]const u8{});
+    try db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)", &[_][]const u8{});
     try Migration116.up(&db, alloc);
     return .{ .db = db, .threaded = threaded };
 }
 
 fn insertWorkspaceItem(ctx: *TestCtx, id: []const u8, item_type: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES (?, 'ws_1', ?, 'Test', '/tmp', 0)",
         &[_][]const u8{ id, item_type },
     );
@@ -56,7 +55,8 @@ fn insertWorkspaceItem(ctx: *TestCtx, id: []const u8, item_type: []const u8) !vo
 
 fn insertConfig(ctx: *TestCtx, config_id: []const u8, workspace_item_id: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type) VALUES (?, ?, 'kanban')",
         &[_][]const u8{ config_id, workspace_item_id },
     );

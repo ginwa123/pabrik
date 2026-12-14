@@ -28,11 +28,7 @@ pub const Migration096CreateSessionSkillEvents = struct {
         , &[_][]const u8{});
 
         // The eval reads one session's events; the per-skill timeline reads by name across sessions.
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_session_skill_events_session ON session_skill_events(session_id, created_at)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_session_skill_events_skill ON session_skill_events(skill_name, created_at)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_session_skill_events_session ON session_skill_events(session_id, created_at)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_session_skill_events_skill ON session_skill_events(skill_name, created_at)", &[_][]const u8{});
     }
 };

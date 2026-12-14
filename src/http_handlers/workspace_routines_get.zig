@@ -54,7 +54,8 @@ fn useCase(
         return error.IdsRequired;
     }
 
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT item_type FROM workspace_items WHERE id = ?",
         &[_][]const u8{input.item_id},
     ) catch return error.DatabaseError;
@@ -161,11 +162,13 @@ fn setupDb() !TestCtx {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, task_type TEXT NOT NULL DEFAULT 'standard')",
         &[_][]const u8{},
     );
@@ -173,15 +176,18 @@ fn setupDb() !TestCtx {
     try Migration124AddRoutineSelectedProfileModel.up(&db, testing.allocator);
     try Migration139AddRoutineCwd.up(&db, testing.allocator);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'routine', 'Nightly')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_routines (id, workspace_item_id, instruction, schedule, next_run_at) VALUES ('ws_item_1', 'ws_item_1', 'do things', '0 9 * * *', '2026-01-02 09:00:00')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_agent', 'ws_1', 'agent', 'An agent')",
         &[_][]const u8{},
     );

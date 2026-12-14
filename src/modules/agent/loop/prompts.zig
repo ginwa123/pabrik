@@ -1,5 +1,3 @@
-
-
 pub const makeWorkspaceContext = @import("prompts_make_workspace_context.zig").makeWorkspaceContext;
 pub const makeCrossProjectCwdContext = @import("prompts_make_cross_project_context.zig").makeCrossProjectCwdContext;
 pub const makeWorkingDirectoryContext = @import("prompts_make_working_directory_context.zig").makeWorkingDirectoryContext;

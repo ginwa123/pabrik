@@ -271,7 +271,7 @@ pub fn parseRange(header: []const u8, file_size: u64) !?ByteRange {
     const spec = header["bytes=".len..];
     const dash = std.mem.indexOfScalar(u8, spec, '-') orelse return null;
     const start_s = spec[0..dash];
-    const end_s = spec[dash + 1..];
+    const end_s = spec[dash + 1 ..];
 
     // Suffix form: bytes=-SUFFIX  (the first half is empty)
     if (start_s.len == 0) {
@@ -726,12 +726,12 @@ test "resolve SPA: paths OUTSIDE the prefix still 404 (no regression for /api, /
 
     // Each is a route-style path (no extension) but OUTSIDE the configured /app prefix — all should 404.
     const cases = [_][]const u8{
-        "/api/health",          // API-style
+        "/api/health", // API-style
         "/api/not-a-real-path", // API-style, unregistered
-        "/health",              // operational
-        "/test/missing",        // test endpoints
-        "/something-else",      // unrelated path
-        "/apple",               // would-be /app if not boundary-anchored
+        "/health", // operational
+        "/test/missing", // test endpoints
+        "/something-else", // unrelated path
+        "/apple", // would-be /app if not boundary-anchored
     };
     for (cases) |path| {
         const r = try resolve(&cfg, env.io, path);

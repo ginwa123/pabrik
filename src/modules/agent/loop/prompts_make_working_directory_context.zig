@@ -191,7 +191,7 @@ test "makeWorkingDirectoryContext: file without trailing newline still gets a se
     defer alloc.free(a);
     const b = try std.fs.path.join(alloc, &.{ env.root_abs, "CLAUDE.md" });
     defer alloc.free(b);
-    try writeFileAbsolute(a, "no-newline");   // 10 chars, no \n
+    try writeFileAbsolute(a, "no-newline"); // 10 chars, no \n
     try writeFileAbsolute(b, "block\n");
 
     const result = try makeWorkingDirectoryContext(alloc, io, env.root_abs);
@@ -214,7 +214,7 @@ test "makeWorkingDirectoryContext: empty file contributes nothing extra" {
     defer alloc.free(a);
     const b = try std.fs.path.join(alloc, &.{ env.root_abs, "AGENTS.md" });
     defer alloc.free(b);
-    try writeFileAbsolute(a, "");        // empty file
+    try writeFileAbsolute(a, ""); // empty file
     try writeFileAbsolute(b, "agents\n");
 
     const result = try makeWorkingDirectoryContext(alloc, io, env.root_abs);

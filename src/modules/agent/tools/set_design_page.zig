@@ -797,4 +797,3 @@ pub fn execSetDesignPage(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResu
     const output = try wrapToolOutput(ctx.allocator, "set_design_page", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

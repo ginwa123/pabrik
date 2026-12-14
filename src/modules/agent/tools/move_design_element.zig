@@ -226,7 +226,6 @@ fn renderSuccessJSON(
 
 const testing = std.testing;
 
-
 fn setupDbAndItem() !struct {
     db: database.Db,
     threaded: std.Io.Threaded,
@@ -655,4 +654,3 @@ pub fn execMoveDesignElement(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExec
     const output = try wrapToolOutput(ctx.allocator, "move_design_element", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

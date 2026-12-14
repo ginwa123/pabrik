@@ -1,4 +1,3 @@
-
 pub const SseEvent = struct {
     session_id: []const u8,
     data: []const u8,

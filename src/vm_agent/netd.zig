@@ -85,7 +85,7 @@ var listen_udp: ?linux.fd_t = null;
 const IfReq = extern struct {
     name: [16]u8,
     flags: i16,
-    pad: [22]u8 = .{0} ** 22,
+    pad: [22]u8 = @splat(0),
 };
 
 /// The head read so far: `head` ends at the blank line, and `buffered` also carries any body bytes that arrived in the same reads.
@@ -268,7 +268,7 @@ fn ensureDev() void {
 fn bringLoopbackUp() bool {
     const fd = socketInet(linux.SOCK.DGRAM) orelse return false;
     defer _ = linux.close(fd);
-    var req = IfReq{ .name = [_]u8{0} ** 16, .flags = 0 };
+    var req = IfReq{ .name = @splat(0), .flags = 0 };
     req.name[0] = 'l';
     req.name[1] = 'o';
     if (linux.errno(linux.ioctl(fd, siocgifflags, @intFromPtr(&req))) != .SUCCESS) return false;
@@ -678,7 +678,7 @@ fn acceptAndFork(listen_fd: linux.fd_t) bool {
 fn reapChildren() void {
     while (true) {
         var status: u32 = 0;
-        const rc = linux.wait4(-1, &status, wno_hang, null);
+        const rc = linux.wait4(-1, @ptrCast(&status), wno_hang, null);
         if (linux.errno(rc) != .SUCCESS or rc == 0) return;
     }
 }

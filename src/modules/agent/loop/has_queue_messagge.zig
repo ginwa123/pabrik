@@ -57,9 +57,7 @@ test "hasQueuedMessages returns true after one message is queued" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')", &.{});
     try testing.expect(hasQueuedMessages(testing.allocator, &s.db, "s1"));
 }
 
@@ -67,9 +65,7 @@ test "hasQueuedMessages returns false for a different session_id" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'hello', '')", &.{});
     try testing.expect(!hasQueuedMessages(testing.allocator, &s.db, "s2"));
 }
 
@@ -77,9 +73,7 @@ test "hasQueuedMessages returns true even when image_url is non-empty" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'with image', 'data:image/png;base64,abc')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES ('m1', 's1', 'with image', 'data:image/png;base64,abc')", &.{});
     try testing.expect(hasQueuedMessages(testing.allocator, &s.db, "s1"));
 }
 
@@ -90,9 +84,7 @@ test "hasQueuedMessages LIMIT 1 returns true after many queued messages" {
     var i: usize = 0;
     while (i < 5) : (i += 1) {
         const id = std.fmt.allocPrint(testing.allocator, "m{d}", .{i}) catch @panic("allocPrint failed for the has_queue_messagge fixture id");
-        try s.db.exec(testing.allocator,
-            "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES (?, 's1', ?, '')",
-            &.{ id, id });
+        try s.db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url) VALUES (?, 's1', ?, '')", &.{ id, id });
         testing.allocator.free(id);
     }
     try testing.expect(hasQueuedMessages(testing.allocator, &s.db, "s1"));

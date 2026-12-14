@@ -273,4 +273,3 @@ pub fn adminUserPasswordHandler(
     }, .{});
     return res.jsonResponse(.{ .status_code = 200, .data = data });
 }
-

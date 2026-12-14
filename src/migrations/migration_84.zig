@@ -15,7 +15,8 @@ pub const Migration084ReplaceRoutinesWithWorkspaceRoutines = struct {
 
     pub fn up(db: *Backend, allocator: std.mem.Allocator) anyerror!void {
         // 1. Normalize leftovers so no task claims a deleted mode.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "UPDATE workspace_item_tasks SET task_type = 'standard' WHERE task_type = 'routine'",
             &[_][]const u8{},
         );
@@ -40,16 +41,18 @@ pub const Migration084ReplaceRoutinesWithWorkspaceRoutines = struct {
             \\    last_error TEXT NOT NULL DEFAULT '',
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
 
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_workspace_routines_workspace_item_id ON workspace_routines(workspace_item_id)",
             &[_][]const u8{},
         );
         // Hot-path index for the Scheduler's due-scan (SELECT id FROM workspace_routines WHERE enabled=1 AND next_run_at<=now).
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_workspace_routines_enabled_next_run ON workspace_routines(enabled, next_run_at)",
             &[_][]const u8{},
         );

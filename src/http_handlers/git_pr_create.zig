@@ -205,7 +205,7 @@ const hf = @import("helpers").host_fixture;
 
 fn haveGit() bool {
     var c = std.process.spawn(std.testing.io, .{
-        .argv = &.{"git", "--version"},
+        .argv = &.{ "git", "--version" },
         .stdin = .ignore,
         .stdout = .ignore,
         .stderr = .ignore,

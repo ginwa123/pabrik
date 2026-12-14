@@ -32,8 +32,7 @@ pub const Migration066AddDesignPageTaskFk = struct {
         );
 
         // 3. Backfill existing pages.
-        var q = try db.query(
-            allocator,
+        var q = try db.query(allocator,
             \\SELECT dp.id, dp.workspace_item_id,
             \\       COALESCE(dp.name, '') AS name
             \\FROM design_pages dp

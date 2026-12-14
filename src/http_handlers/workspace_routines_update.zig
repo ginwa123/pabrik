@@ -55,7 +55,8 @@ fn useCase(
         return error.IdsRequired;
     }
 
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT item_type FROM workspace_items WHERE id = ?",
         &[_][]const u8{input.item_id},
     ) catch return error.LookupFailed;
@@ -65,7 +66,8 @@ fn useCase(
     if (!std.mem.eql(u8, row.values[0], "routine")) return error.NotARoutine;
 
     // Load existing values so absent fields keep their current state (effective_* pattern from the deleted task_update routine branch).
-    var qr = db.query(allocator,
+    var qr = db.query(
+        allocator,
         "SELECT description, instruction, schedule, enabled, selected_profile_model, COALESCE(CAST(cwd AS TEXT), '') FROM workspace_routines WHERE id = ?",
         &[_][]const u8{input.item_id},
     ) catch return error.LookupFailed;
@@ -117,7 +119,8 @@ fn useCase(
     }
 
     const enabled_str: []const u8 = if (effective_enabled) "1" else "0";
-    db.exec(allocator,
+    db.exec(
+        allocator,
         \\UPDATE workspace_routines
         \\   SET description = COALESCE(NULLIF(?, ''), ''),
         \\       instruction = COALESCE(NULLIF(?, ''), ''),
@@ -201,9 +204,7 @@ pub fn workspaceRoutinesUpdateHandler(
         const status: u16 = switch (err) {
             error.IdsRequired, error.NotARoutine, error.InvalidSchedule => 400,
             error.ItemNotFound, error.NotConfigured => 404,
-            error.LookupFailed, error.UpdateFailed, error.RefetchFailed,
-            error.RowVanished, error.FailedToComputeNextFireTime,
-            error.OutOfMemory => 500,
+            error.LookupFailed, error.UpdateFailed, error.RefetchFailed, error.RowVanished, error.FailedToComputeNextFireTime, error.OutOfMemory => 500,
         };
         const message: []const u8 = switch (err) {
             error.IdsRequired => "workspace_id and item_id required",
@@ -252,11 +253,13 @@ fn setupDb() !TestCtx {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, task_type TEXT NOT NULL DEFAULT 'standard')",
         &[_][]const u8{},
     );
@@ -264,11 +267,13 @@ fn setupDb() !TestCtx {
     try Migration124AddRoutineSelectedProfileModel.up(&db, testing.allocator);
     try Migration139AddRoutineCwd.up(&db, testing.allocator);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'routine', 'Nightly')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_routines (id, workspace_item_id, instruction, schedule, next_run_at) VALUES ('ws_item_1', 'ws_item_1', 'do things', '0 9 * * *', '2026-01-02 09:00:00')",
         &[_][]const u8{},
     );

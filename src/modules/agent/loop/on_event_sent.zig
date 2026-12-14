@@ -192,7 +192,8 @@ pub fn onEventSendLLMHistory(allocator: std.mem.Allocator, input: OnEventInputLL
         // Truncate content for logging if too long (>500 chars)
         const truncated_content = if (c.len > 500) c[0..500] else c;
         const suffix = if (c.len > 500) "... [truncated]" else "";
-        log.?.infoFmt("on_event_send_new[{s}]: content=\"{s}{s}\", len={d}, is_thinking={}, role={s}", .{ session_id,
+        log.?.infoFmt("on_event_send_new[{s}]: content=\"{s}{s}\", len={d}, is_thinking={}, role={s}", .{
+            session_id,
             truncated_content,
             suffix,
             c.len,
@@ -603,7 +604,12 @@ test "sanitizeUtf8 fixes the exact bytes from the bug" {
         0x89, // INVALID UTF-8 (continuation byte without start)
         0x2b,
         0x93, // INVALID UTF-8 (continuation byte without start)
-        0x5e, 0x59, 0x49, 0x22, 0x73, 0x0a,
+        0x5e,
+        0x59,
+        0x49,
+        0x22,
+        0x73,
+        0x0a,
     };
 
     try testing_oes.expect(!std.unicode.utf8ValidateSlice(&corrupt_bytes));

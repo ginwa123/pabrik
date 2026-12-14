@@ -156,7 +156,7 @@ pub const McpTool = struct {
     inputSchema: InputSchema,
 };
 
-    /// `properties` holds the property MAP, never the schema document that wraps it.
+/// `properties` holds the property MAP, never the schema document that wraps it.
 pub const InputSchema = struct {
     type: []const u8 = "object",
     properties: std.json.Value = .{ .null = {} },
@@ -189,7 +189,7 @@ pub fn requiredOf(schema: std.json.Value) ?[]const std.json.Value {
     };
 }
 
-    /// Deep-copy `value` onto `allocator` so it outlives the parse buffer it came from.
+/// Deep-copy `value` onto `allocator` so it outlives the parse buffer it came from.
 pub fn dupeValue(allocator: std.mem.Allocator, value: std.json.Value) !std.json.Value {
     return switch (value) {
         .null, .bool, .integer, .float => value,

@@ -13,8 +13,6 @@ pub const Migration046AddGitWorktreeCwdToSessions = struct {
 
     pub fn up(db: *Backend, allocator: std.mem.Allocator) anyerror!void {
         // Nullable: NULL means "no worktree bound".
-        try db.exec(allocator,
-            "ALTER TABLE sessions ADD COLUMN git_worktree_cwd TEXT",
-            &[_][]const u8{});
+        try db.exec(allocator, "ALTER TABLE sessions ADD COLUMN git_worktree_cwd TEXT", &[_][]const u8{});
     }
 };

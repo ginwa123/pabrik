@@ -194,15 +194,15 @@ fn tokenize(allocator: std.mem.Allocator, input: []const u8) (ParseError || std.
 /// Flags that would change the request's method, body, or effect on disk.
 const BANNED_SHORT = [_][]const u8{ "-X", "-x", "-d", "-T", "-o", "-O", "-F", "-K", "-E", "-D", "-U", "-P", "-Q", "-r" };
 const BANNED_LONG = [_][]const u8{
-    "--request",     "--data",       "--data-raw",     "--data-binary",
-    "--data-ascii",  "--form",       "--form-string",
-    "--upload-file", "--output",     "--remote-name",  "--remote-header-name",
-    "--url",         "--libcurl",    "--config",       "--proxy",
-    "--retry",       "--connect-timeout", "--max-time", "--cert",
-    "--key",         "--cacert",     "--header-file",  "--cookie",
-    "--cookie-jar",  "--dump-header", "--trace",       "--trace-ascii",
-    "--verbose",     "--silent",     "--show-error",   "--insecure",
-    "--resolve",     "--interface",  "--limit-rate",   "--max-filesize",
+    "--request",         "--data",        "--data-raw",           "--data-binary",
+    "--data-ascii",      "--form",        "--form-string",        "--upload-file",
+    "--output",          "--remote-name", "--remote-header-name", "--url",
+    "--libcurl",         "--config",      "--proxy",              "--retry",
+    "--connect-timeout", "--max-time",    "--cert",               "--key",
+    "--cacert",          "--header-file", "--cookie",             "--cookie-jar",
+    "--dump-header",     "--trace",       "--trace-ascii",        "--verbose",
+    "--silent",          "--show-error",  "--insecure",           "--resolve",
+    "--interface",       "--limit-rate",  "--max-filesize",
 };
 
 fn bannedFlag(token: []const u8) bool {

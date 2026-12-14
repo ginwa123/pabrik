@@ -1750,32 +1750,32 @@ pub const Agent = struct {
         return aw.toOwnedSlice();
     }
 
-/// A tool result as one string (chat/completions requires a string; a gateway's Responses translation rejects anything else).
-fn toolResultString(alloc: std.mem.Allocator, msg: AgentMessage) []const u8 {
-    if (msg.content) |c| return c;
-    const parts = msg.content_parts orelse return "";
-    var out: std.ArrayList(u8) = .empty;
-    for (parts) |part| {
-        const text = part.text orelse continue;
-        if (text.len == 0) continue;
-        if (out.items.len > 0) out.appendSlice(alloc, "\n") catch {};
-        out.appendSlice(alloc, text) catch {};
+    /// A tool result as one string (chat/completions requires a string; a gateway's Responses translation rejects anything else).
+    fn toolResultString(alloc: std.mem.Allocator, msg: AgentMessage) []const u8 {
+        if (msg.content) |c| return c;
+        const parts = msg.content_parts orelse return "";
+        var out: std.ArrayList(u8) = .empty;
+        for (parts) |part| {
+            const text = part.text orelse continue;
+            if (text.len == 0) continue;
+            if (out.items.len > 0) out.appendSlice(alloc, "\n") catch {};
+            out.appendSlice(alloc, text) catch {};
+        }
+        return out.toOwnedSlice(alloc) catch "";
     }
-    return out.toOwnedSlice(alloc) catch "";
-}
 
-/// Make a tool result valid UTF-8 and bounded: a strict upstream type-checks it field by field (`function_call_output.output`).
-fn boundedToolOutput(alloc: std.mem.Allocator, raw: []const u8) []const u8 {
-    const clean = helpers.sanitize.sanitizeUtf8(alloc, raw) catch raw;
-    const max_len: usize = 20_000;
-    if (clean.len <= max_len) return clean;
-    var keep: usize = max_len;
-    // Back off to a UTF-8 start byte: `clean` is valid UTF-8 here, so one is always found.
-    while (keep > 0 and clean[keep] & 0xC0 == 0x80) keep -= 1;
-    const dropped = clean.len - keep;
-    const suffix = std.fmt.allocPrint(alloc, "\n...[truncated {d} of {d} bytes]", .{ dropped, clean.len }) catch "";
-    return std.fmt.allocPrint(alloc, "{s}{s}", .{ clean[0..keep], suffix }) catch clean[0..keep];
-}
+    /// Make a tool result valid UTF-8 and bounded: a strict upstream type-checks it field by field (`function_call_output.output`).
+    fn boundedToolOutput(alloc: std.mem.Allocator, raw: []const u8) []const u8 {
+        const clean = helpers.sanitize.sanitizeUtf8(alloc, raw) catch raw;
+        const max_len: usize = 20_000;
+        if (clean.len <= max_len) return clean;
+        var keep: usize = max_len;
+        // Back off to a UTF-8 start byte: `clean` is valid UTF-8 here, so one is always found.
+        while (keep > 0 and clean[keep] & 0xC0 == 0x80) keep -= 1;
+        const dropped = clean.len - keep;
+        const suffix = std.fmt.allocPrint(alloc, "\n...[truncated {d} of {d} bytes]", .{ dropped, clean.len }) catch "";
+        return std.fmt.allocPrint(alloc, "{s}{s}", .{ clean[0..keep], suffix }) catch clean[0..keep];
+    }
 
     pub fn buildJsonOpenAIRequest(self: Agent, params: AgentCall, stream: bool) ![]u8 {
         const allocator = self.allocator;
@@ -3043,57 +3043,57 @@ fn boundedToolOutput(alloc: std.mem.Allocator, raw: []const u8) []const u8 {
         return stream_response;
     }
 
-/// Whether a server line is a refusal of the request itself rather than a transport hiccup.
-fn isUpstreamRejectionSample(sample: []const u8) bool {
-    return std.mem.indexOf(u8, sample, "[validation_error]") != null or
-        std.mem.indexOf(u8, sample, "Validation failed") != null or
-        std.mem.indexOf(u8, sample, "\"upstream_error\"") != null;
-}
+    /// Whether a server line is a refusal of the request itself rather than a transport hiccup.
+    fn isUpstreamRejectionSample(sample: []const u8) bool {
+        return std.mem.indexOf(u8, sample, "[validation_error]") != null or
+            std.mem.indexOf(u8, sample, "Validation failed") != null or
+            std.mem.indexOf(u8, sample, "\"upstream_error\"") != null;
+    }
 
-/// The `message` field of an OpenAI-shaped error object, or null when the sample is not one.
-fn upstreamErrorMessage(sample: []const u8) ?[]const u8 {
-    const key = std.mem.indexOf(u8, sample, "\"message\"") orelse return null;
-    var i = key + "\"message\"".len;
-    while (i < sample.len and (sample[i] == ':' or sample[i] == ' ')) i += 1;
-    if (i >= sample.len or sample[i] != '"') return null;
-    i += 1;
-    const start = i;
-    while (i < sample.len) : (i += 1) {
-        if (sample[i] == '\\') {
-            i += 1;
-            continue;
+    /// The `message` field of an OpenAI-shaped error object, or null when the sample is not one.
+    fn upstreamErrorMessage(sample: []const u8) ?[]const u8 {
+        const key = std.mem.indexOf(u8, sample, "\"message\"") orelse return null;
+        var i = key + "\"message\"".len;
+        while (i < sample.len and (sample[i] == ':' or sample[i] == ' ')) i += 1;
+        if (i >= sample.len or sample[i] != '"') return null;
+        i += 1;
+        const start = i;
+        while (i < sample.len) : (i += 1) {
+            if (sample[i] == '\\') {
+                i += 1;
+                continue;
+            }
+            if (sample[i] == '"') return sample[start..i];
         }
-        if (sample[i] == '"') return sample[start..i];
+        return null;
     }
-    return null;
-}
 
-/// The request field a validator named, e.g. `input/5/output`; null when the text names none.
-fn rejectedRequestField(text: []const u8) ?[]const u8 {
-    const start = std.mem.indexOf(u8, text, "input/") orelse return null;
-    var end = start;
-    while (end < text.len) : (end += 1) {
-        const c = text[end];
-        if (!(std.ascii.isAlphanumeric(c) or c == '/' or c == '_' or c == '.')) break;
+    /// The request field a validator named, e.g. `input/5/output`; null when the text names none.
+    fn rejectedRequestField(text: []const u8) ?[]const u8 {
+        const start = std.mem.indexOf(u8, text, "input/") orelse return null;
+        var end = start;
+        while (end < text.len) : (end += 1) {
+            const c = text[end];
+            if (!(std.ascii.isAlphanumeric(c) or c == '/' or c == '_' or c == '.')) break;
+        }
+        return text[start..end];
     }
-    return text[start..end];
-}
 
-/// Name a provider refusal so the user can act on it (2026-12-08: subq-savant-1.4-free, `input/5/output` on the chat route).
-pub fn describeUpstreamRejection(allocator: std.mem.Allocator, sample: []const u8, url_style: []const u8) ?[]const u8 {
-    if (sample.len == 0 or !isUpstreamRejectionSample(sample)) return null;
-    const reason = upstreamErrorMessage(sample) orelse sample;
-    const clipped = if (reason.len > 400) reason[0..400] else reason;
-    const hint: []const u8 = if (rejectedRequestField(reason)) |field|
-        if (std.mem.endsWith(u8, field, "/output") and std.mem.eql(u8, url_style, "openai"))
-            " — this model's upstream is Responses-native and its chat/completions route cannot carry tool results:" ++
-                " set the agent's body shape to openai-response and point its base URL at the same gateway's /responses route"
+    /// Name a provider refusal so the user can act on it (2026-12-08: subq-savant-1.4-free, `input/5/output` on the chat route).
+    pub fn describeUpstreamRejection(allocator: std.mem.Allocator, sample: []const u8, url_style: []const u8) ?[]const u8 {
+        if (sample.len == 0 or !isUpstreamRejectionSample(sample)) return null;
+        const reason = upstreamErrorMessage(sample) orelse sample;
+        const clipped = if (reason.len > 400) reason[0..400] else reason;
+        const hint: []const u8 = if (rejectedRequestField(reason)) |field|
+            if (std.mem.endsWith(u8, field, "/output") and std.mem.eql(u8, url_style, "openai"))
+                " — this model's upstream is Responses-native and its chat/completions route cannot carry tool results:" ++
+                    " set the agent's body shape to openai-response and point its base URL at the same gateway's /responses route"
+            else
+                ""
         else
-            ""
-    else
-        "";
-    return std.fmt.allocPrint(allocator, "the provider rejected the request body, so retrying cannot help: {s}{s}", .{ clipped, hint }) catch null;
-}
+            "";
+        return std.fmt.allocPrint(allocator, "the provider rejected the request body, so retrying cannot help: {s}{s}", .{ clipped, hint }) catch null;
+    }
 
     fn setLastError(self: *Agent, detail: []const u8) void {
         const owned = self.allocator.dupe(u8, detail) catch return;
@@ -4722,7 +4722,7 @@ fn countPipes() usize {
 
         // Build "/proc/self/fd/N" path
         var link_path: [64]u8 = undefined;
-        const link_path_z = std.fmt.bufPrintZ(&link_path, "/proc/self/fd/{s}", .{name}) catch continue;
+        const link_path_z = std.fmt.bufPrintSentinel(&link_path, "/proc/self/fd/{s}", .{name}, 0) catch continue;
 
         // Readlink to find the FD's type
         const target_len_signed = std.c.readlink(link_path_z, &buf, buf.len);

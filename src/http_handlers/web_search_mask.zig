@@ -242,14 +242,15 @@ test "web_search_mask: a name-less provider is rejected" {
     try testing.expectError(error.BadProviderName, validateProvider("", parsed.value));
 }
 
-
 test "web_search_mask: maskProviders masks every key and leaves the rest alone" {
     // An arena, not testing.allocator: `maskProviders` parses LEAKY into the allocator it is given, because production hands it the per-request arena where nothing …
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const alloc = arena.allocator();
     // Single-line literals throughout: a multiline `\\` literal needs a different escape depth for the nested quotes, and getting it wrong produced malformed JSON …
-    var parsed = try json.parseFromSlice(json.Value, alloc,
+    var parsed = try json.parseFromSlice(
+        json.Value,
+        alloc,
         "{\"tinyfish\":{\"url\":\"https://api.search.tinyfish.ai\",\"key\":\"sk-secret-1234\",\"curl\":\"https://api.search.tinyfish.ai?q=X -H \\\"X-Api-Key: {key}\\\"\",\"description\":\"Best for news\",\"enabled\":true},\"searxng\":{\"url\":\"https://search.example.net\",\"curl\":\"https://search.example.net?q=X\"}}",
         .{},
     );

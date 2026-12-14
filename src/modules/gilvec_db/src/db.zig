@@ -18,18 +18,9 @@ pub const GilvecDb = struct {
         _ = metric;
     }
 
-    fn writeFile() void {
+    fn writeFile() void {}
 
-    }
+    fn readFile() void {}
 
-    fn readFile() void {
-
-    }
-
-
-    fn semanticSearch() void {
-
-    }
-
-
+    fn semanticSearch() void {}
 };

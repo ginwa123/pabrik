@@ -56,7 +56,6 @@ pub const Migration146AddMcpOAuth = struct {
 
 const testing = std.testing;
 
-
 fn openDb(alloc: std.mem.Allocator) !struct { db: Backend, threaded: std.Io.Threaded } {
     var threaded = std.Io.Threaded.init(alloc, .{});
     errdefer threaded.deinit();

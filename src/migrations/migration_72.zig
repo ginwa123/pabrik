@@ -33,14 +33,16 @@ pub const Migration072ExtractKanbanTable = struct {
         , &[_][]const u8{});
 
         // Step 2: per-column ordering index
-        try tx.exec(allocator,
+        try tx.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_kanban_column_position " ++
-            "ON kanban(kanban_column_id, kanban_position)",
+                "ON kanban(kanban_column_id, kanban_position)",
             &[_][]const u8{},
         );
 
         // Step 4: drop the per-column index on workspace_item_tasks BEFORE the INSERT (which would otherwise create a pending read lock on the same table via the kanban …
-        try tx.exec(allocator,
+        try tx.exec(
+            allocator,
             "DROP INDEX IF EXISTS idx_tasks_column_position",
             &[_][]const u8{},
         );
@@ -53,8 +55,7 @@ pub const Migration072ExtractKanbanTable = struct {
             "kanban_column_id",
         )) {
             // Source columns still exist — first run, do the backfill.
-            const backfill = try std.fmt.allocPrint(
-                allocator,
+            const backfill = try std.fmt.allocPrint(allocator,
                 \\{s} INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position)
                 \\SELECT t.id, t.kanban_column_id, COALESCE(t.kanban_position, 0)
                 \\FROM workspace_item_tasks t

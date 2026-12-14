@@ -200,10 +200,8 @@ fn setupResizeCtx() !TestCtx {
 
     const item_id = try testing_alloc.dupe(u8, "item_resize_test");
     errdefer testing_alloc.free(item_id);
-    try db.exec(testing_alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id, tmpdir_path });
+    try db.exec(testing_alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id, tmpdir_path });
 
     const page_id = try design_model.setDesignPage(testing_alloc, &db, .{
         .item_id = item_id,
@@ -321,8 +319,14 @@ test "useCase resizes a GROUP without cascading to children (resize is per-eleme
         .name = "g",
         .elem_type = .group,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 200, .height = 200,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 200,
+        .height = 200,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group);
 
@@ -331,8 +335,14 @@ test "useCase resizes a GROUP without cascading to children (resize is per-eleme
         .name = "c1",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 10, .y = 10, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 10,
+        .y = 10,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group,
     });
     defer alloc.free(c1);

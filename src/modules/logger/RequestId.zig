@@ -13,7 +13,7 @@ pub const RequestId = struct {
     /// Initialize a new RequestId with current timestamp and random suffix
     pub fn init() RequestId {
         var self: RequestId = undefined;
-        
+
         // Get current timestamp using Io.Timestamp
         const ts = std.Io.Timestamp.now(std.testing.io, .real);
         const ts_ns = ts.nanoseconds;
@@ -22,17 +22,17 @@ pub const RequestId = struct {
         const day_seconds = epoch_seconds.getDaySeconds();
         const year_day = epoch_day.calculateYearDay();
         const month_day = year_day.calculateMonthDay();
-        
+
         const hours = day_seconds.getHoursIntoDay();
         const minutes = day_seconds.getMinutesIntoHour();
         const seconds = day_seconds.getSecondsIntoMinute();
-        
+
         // Generate random 4-character hex suffix using entropy
         const entropy = ts_ns ^ @as(u64, @intFromPtr(&self));
         var random_bytes: [2]u8 = undefined;
         // std.mem.writeInt handles alignment internally — safe on any stack-allocated buffer.
         std.mem.writeInt(u16, &random_bytes, @as(u16, @truncate(@as(u64, @intCast(entropy)))), .little);
-        
+
         // Format: REQ-YYYYMMDD-HHMMSS-XXXX
         _ = std.fmt.bufPrint(&self.value, "REQ-{d:0>4}{d:0>2}{d:0>2}-{d:0>2}{d:0>2}{d:0>2}-{x:0>2}{x:0>2}", .{
             year_day.year,
@@ -44,7 +44,7 @@ pub const RequestId = struct {
             random_bytes[0],
             random_bytes[1],
         }) catch @panic("bufPrint failed formatting the request id");
-        
+
         return self;
     }
 
@@ -138,19 +138,19 @@ pub fn generateSessionId() SessionId {
 test "RequestId has correct format" {
     const id = generateRequestId();
     const str = id.toString();
-    
+
     // Check length
     try std.testing.expectEqual(@as(usize, 24), str.len);
-    
+
     // Check prefix
     try std.testing.expectEqualStrings("REQ-", str[0..4]);
-    
+
     // Check dash at position 12 (after YYYYMMDD)
     try std.testing.expectEqual('-', str[12]);
-    
+
     // Check dash at position 19 (before random suffix)
     try std.testing.expectEqual('-', str[19]);
-    
+
     // Check that random suffix is hex
     for (str[20..24]) |c| {
         const is_hex = (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f');
@@ -161,7 +161,7 @@ test "RequestId has correct format" {
 test "RequestIds are unique" {
     const id1 = generateRequestId();
     const id2 = generateRequestId();
-    
+
     // IDs should differ (either time or random component)
     try std.testing.expect(!std.mem.eql(u8, id1.toString(), id2.toString()));
 }
@@ -169,13 +169,13 @@ test "RequestIds are unique" {
 test "SessionId has correct format" {
     const id = generateSessionId();
     const str = id.toString();
-    
+
     // Check length (SES- + 8 hex chars = 12)
     try std.testing.expectEqual(@as(usize, 12), str.len);
-    
+
     // Check prefix
     try std.testing.expectEqualStrings("SES-", str[0..4]);
-    
+
     // Check that suffix is hex
     for (str[4..12]) |c| {
         const is_hex = (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f');

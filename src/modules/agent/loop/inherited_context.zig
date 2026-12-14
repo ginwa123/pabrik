@@ -333,7 +333,7 @@ fn setupDb() !struct {
         \\    id TEXT PRIMARY KEY,
         \\    session_id TEXT NOT NULL,
         \\    created_at_nano 
-        ++ pabrikcore.dialect.epoch_type ++
+    ++ pabrikcore.dialect.epoch_type ++
         \\,
         \\    response_content TEXT,
         \\    role TEXT

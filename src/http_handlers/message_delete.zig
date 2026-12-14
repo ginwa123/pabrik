@@ -101,7 +101,8 @@ fn setupDb() !TestCtx {
 }
 
 fn seed(ctx: *TestCtx, id: []const u8, loading: bool) !void {
-    try ctx.db.exec(testing.allocator,
+    try ctx.db.exec(
+        testing.allocator,
         "INSERT INTO llm_history (id, session_id, model, response_content, is_loading) VALUES (?, 's1', 'm', 'hello', ?)",
         &.{ id, if (loading) "1" else "0" },
     );

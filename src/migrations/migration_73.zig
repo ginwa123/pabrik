@@ -23,7 +23,8 @@ pub const Migration073AddSessionActivity = struct {
         , &[_][]const u8{});
 
         // 2.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_session_activity_session_created " ++
                 "ON session_activity(session_id, created_at DESC)",
             &[_][]const u8{},

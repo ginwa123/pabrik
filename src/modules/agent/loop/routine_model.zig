@@ -284,9 +284,7 @@ fn insertParentItem(db: *database.Db, alloc: std.mem.Allocator, id: []const u8) 
 fn insertWorkerHeartBeat(db: *database.Db, alloc: std.mem.Allocator, session_id: []const u8, seconds_ago: i64) !void {
     const ago = try std.fmt.allocPrint(alloc, "{d}", .{seconds_ago});
     defer alloc.free(ago);
-    try db.exec(alloc,
-        "INSERT INTO worker (id, session_id, last_activity_nano) VALUES (?, ?, CAST(strftime('%s','now') AS INTEGER) - ?)",
-        &.{ session_id, session_id, ago });
+    try db.exec(alloc, "INSERT INTO worker (id, session_id, last_activity_nano) VALUES (?, ?, CAST(strftime('%s','now') AS INTEGER) - ?)", &.{ session_id, session_id, ago });
 }
 
 // ─── Test 1: insert + load round-trip ─────────────────────────────────────

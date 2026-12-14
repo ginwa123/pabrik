@@ -14,7 +14,8 @@ fn resolveWorkspaceItemId(
     db: *database.Db,
     session_id: []const u8,
 ) ![]u8 {
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT workspace_item_id FROM workspace_item_tasks WHERE id = ?",
         &[_][]const u8{session_id},
     ) catch return try allocator.dupe(u8, "");
@@ -23,7 +24,8 @@ fn resolveWorkspaceItemId(
         defer row.deinit(allocator);
         return try allocator.dupe(u8, row.values[0]);
     }
-    var q2 = db.query(allocator,
+    var q2 = db.query(
+        allocator,
         "SELECT workspace_item_id FROM workspace_routines WHERE id = ?",
         &[_][]const u8{session_id},
     ) catch return try allocator.dupe(u8, "");
@@ -222,7 +224,8 @@ fn setupDb() !TestCtx {
 
 fn insertWorkspaceItem(ctx: *TestCtx, id: []const u8, item_type: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES (?, 'ws_1', ?, 'Test', '/tmp', 0)",
         &[_][]const u8{ id, item_type },
     );
@@ -230,7 +233,8 @@ fn insertWorkspaceItem(ctx: *TestCtx, id: []const u8, item_type: []const u8) !vo
 
 fn insertSession(ctx: *TestCtx, session_id: []const u8, workspace_item_id: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_item_tasks (id, name, workspace_item_id, created_at, updated_at, task_type) VALUES (?, 'Test Task', ?, datetime('now'), datetime('now'), 'standard')",
         &[_][]const u8{ session_id, workspace_item_id },
     );
@@ -238,7 +242,8 @@ fn insertSession(ctx: *TestCtx, session_id: []const u8, workspace_item_id: []con
 
 fn insertRoutine(ctx: *TestCtx, id: []const u8, workspace_item_id: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_routines (id, workspace_item_id) VALUES (?, ?)",
         &[_][]const u8{ id, workspace_item_id },
     );
@@ -246,7 +251,8 @@ fn insertRoutine(ctx: *TestCtx, id: []const u8, workspace_item_id: []const u8) !
 
 fn insertConfig(ctx: *TestCtx, config_id: []const u8, workspace_item_id: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type) VALUES (?, ?, 'routine')",
         &[_][]const u8{ config_id, workspace_item_id },
     );
@@ -345,7 +351,8 @@ test "makeAgentRoutineKnowledge: renders ## Routine Knowledge section with file 
     const tmp_path = try writeTestFile(&tmp, alloc, ctx.threaded.io(), "# Routine Knowledge\n\nThis file contains routine instructions.\n");
     defer alloc.free(tmp_path);
 
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_1', 'ws_item_1', ?, '', 0)",
         &[_][]const u8{tmp_path},
     );
@@ -375,11 +382,13 @@ test "makeAgentRoutineKnowledge: respects position DESC ordering" {
     const path_high = try writeTestFile(&tmp, alloc, ctx.threaded.io(), "content_high_marker\n");
     defer alloc.free(path_high);
 
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_low', 'ws_item_1', ?, '', 0)",
         &[_][]const u8{path_low},
     );
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_high', 'ws_item_1', ?, '', 100)",
         &[_][]const u8{path_high},
     );
@@ -402,7 +411,8 @@ test "makeAgentRoutineKnowledge: skips unreadable file paths without leaking hea
     try insertConfig(&ctx, "ws_item_1", "ws_item_1");
     try insertSession(&ctx, "sess_1", "ws_item_1");
 
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_bad', 'ws_item_1', '/tmp/non_existent_routine_xyz_12345.md', '', 0)",
         &[_][]const u8{},
     );
@@ -424,7 +434,8 @@ test "makeAgentRoutineKnowledge: inlines content rows without <file:> marker" {
     try insertConfig(&ctx, "ws_item_1", "ws_item_1");
     try insertSession(&ctx, "sess_1", "ws_item_1");
 
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, content, position) VALUES ('kn_inline', 'ws_item_1', '', 'Routine rules', 'Always keep the todo column under 10 cards.', 0)",
         &[_][]const u8{},
     );
@@ -450,7 +461,8 @@ test "makeAgentRoutineKnowledge: resolves routine-fire sessions via workspace_ro
     try insertRoutine(&ctx, "ws_item_1", "ws_item_1");
     try insertConfig(&ctx, "ws_item_1", "ws_item_1");
 
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, content, position) VALUES ('kn_fire', 'ws_item_1', '', 'Fire rules', 'fire knowledge marker', 0)",
         &[_][]const u8{},
     );

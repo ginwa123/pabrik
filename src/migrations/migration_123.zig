@@ -64,13 +64,13 @@ test "Migration123 creates the invitation row the accept flow needs" {
 
     const cols = try count(alloc, db, "SELECT COUNT(*) FROM " ++
         comptime dialect.tableColumns("workspace_invitations") ++
-        " WHERE name IN ('id','workspace_id','invitee_user_id','role','invited_by','created_at')");
+            " WHERE name IN ('id','workspace_id','invitee_user_id','role','invited_by','created_at')");
     try testing.expectEqual(@as(u64, 6), cols);
 
     // An invitation with no workspace or no invitee is unroutable, so both columns must be NOT NULL rather than merely empty.
     const nullable = try count(alloc, db, "SELECT COUNT(*) FROM " ++
         comptime dialect.tableColumns("workspace_invitations") ++
-        " WHERE \"notnull\" = 0 AND name IN ('workspace_id','invitee_user_id')");
+            " WHERE \"notnull\" = 0 AND name IN ('workspace_id','invitee_user_id')");
     try testing.expectEqual(@as(u64, 0), nullable);
 }
 
@@ -132,7 +132,7 @@ test "Migration123 replaying is a no-op" {
 
     try testing.expectEqual(@as(u64, 2), try count(alloc, db, "SELECT COUNT(*) FROM " ++
         comptime dialect.indexes_source ++
-        " WHERE type = 'index' AND name IN ('uq_workspace_invitations_pair','idx_workspace_invitations_invitee')"));
+            " WHERE type = 'index' AND name IN ('uq_workspace_invitations_pair','idx_workspace_invitations_invitee')"));
 }
 
 test "Migration123 is registered in allMigrations" {

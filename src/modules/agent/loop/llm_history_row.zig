@@ -1,7 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
 
-
 pub const LLMHistory = struct {
     id: []const u8,
     session_id: []const u8,

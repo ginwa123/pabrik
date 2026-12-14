@@ -96,7 +96,8 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // See agent_knowledge_delete.zig for why we re-create workspace_items with the full shape instead of relying on Migration 001.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
@@ -104,27 +105,33 @@ fn setupDb() !TestCtx {
     try Migration116.up(&db, testing.allocator);
 
     // Seed: 2 agents (so the scoped test can verify cross-agent isolation) + 1 tool on each.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'Agent 1')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_2', 'ws_1', 'agent', 'Agent 2')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_2', 'ws_item_2', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_1', 'ws_item_1', 'bash', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_2', 'ws_item_2', 'read_file', 1)",
         &[_][]const u8{},
     );
@@ -137,7 +144,8 @@ fn countToolsForAgent(
     allocator: std.mem.Allocator,
     agent_id: []const u8,
 ) !u32 {
-    var q = try db.query(allocator,
+    var q = try db.query(
+        allocator,
         "SELECT COUNT(*) FROM agent_config_tools WHERE config_id = ?",
         &[_][]const u8{agent_id},
     );

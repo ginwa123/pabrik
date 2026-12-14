@@ -521,10 +521,8 @@ fn setupCtx() !struct {
     const tmpdir_path = try testing_ctx.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_preview";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -549,7 +547,10 @@ fn insertElementRaw(
     page_id: []const u8,
     name: []const u8,
     elem_type: []const u8,
-    x: i64, y: i64, width: i64, height: i64,
+    x: i64,
+    y: i64,
+    width: i64,
+    height: i64,
     fill: []const u8,
     parent_id: ?[]const u8,
     text_content: []const u8,
@@ -581,13 +582,10 @@ fn insertElementRaw(
         \\    datetime('now'), datetime('now')
         \\)
     , &.{
-        id, page_id, name,
-        x_str, y_str, w_str, h_str,
-        elem_type,
-        fill,
-        text_content,
-        image_url,
-        parent_id orelse "",
+        id,           page_id,   name,
+        x_str,        y_str,     w_str,
+        h_str,        elem_type, fill,
+        text_content, image_url, parent_id orelse "",
     });
 }
 
@@ -650,4 +648,3 @@ pub fn execPreviewDesignPage(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExec
     const output = try wrapToolOutput(ctx.allocator, "preview_design_page", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

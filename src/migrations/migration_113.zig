@@ -34,7 +34,7 @@ test "Migration113 adds the two guest columns and leaves host rows at the defaul
         \\  command TEXT NOT NULL,
         \\  log_path TEXT NOT NULL,
         \\  started_at 
-        ++ dialect.epoch_type ++
+    ++ dialect.epoch_type ++
         \\ NOT NULL,
         \\  status TEXT NOT NULL,
         \\  kind TEXT NOT NULL DEFAULT 'job',
@@ -76,7 +76,7 @@ test "Migration113 replaying is a no-op" {
         \\  command TEXT NOT NULL,
         \\  log_path TEXT NOT NULL,
         \\  started_at 
-        ++ dialect.epoch_type ++
+    ++ dialect.epoch_type ++
         \\ NOT NULL,
         \\  status TEXT NOT NULL DEFAULT 'running',
         \\  PRIMARY KEY (session_id, pid)
@@ -88,7 +88,7 @@ test "Migration113 replaying is a no-op" {
 
     var rows = try db.query(alloc,
         \\SELECT COUNT(*) FROM 
-        ++ comptime dialect.tableColumns("session_background_process") ++
+    ++ comptime dialect.tableColumns("session_background_process") ++
         \\
         \\WHERE name IN ('vm_id', 'guest_pid')
     , &[_][]const u8{});

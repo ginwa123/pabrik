@@ -33,8 +33,7 @@ pub const Migration100AddWorkspaceMembers = struct {
         try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_workspace_members_user ON workspace_members(user_id, workspace_id)", &[_][]const u8{});
 
         // Backfill.
-        const backfill = try std.fmt.allocPrint(
-            allocator,
+        const backfill = try std.fmt.allocPrint(allocator,
             \\{s} INTO workspace_members (workspace_id, user_id, role, joined_at)
             \\SELECT id, COALESCE(NULLIF(user_id, ''), 'user_system'), 'owner', {s}
             \\FROM workspaces{s}

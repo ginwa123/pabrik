@@ -1068,4 +1068,3 @@ pub fn execGenerateImage(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResu
     );
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

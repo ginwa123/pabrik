@@ -96,7 +96,7 @@ test "Migration114 replaying is a no-op" {
 
     var rows = try db.query(alloc,
         \\SELECT COUNT(*) FROM 
-        ++ comptime dialect.tableColumns("llm_history") ++
+    ++ comptime dialect.tableColumns("llm_history") ++
         \\
         \\WHERE name IN ('file_attachments', 'file_attachments_meta')
     , &[_][]const u8{});

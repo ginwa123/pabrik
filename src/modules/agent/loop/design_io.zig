@@ -1,5 +1,4 @@
 /// File IO utilities for design-mode (v6).
-
 const std = @import("std");
 const builtin = @import("builtin");
 const c = std.c;
@@ -102,13 +101,13 @@ pub fn atomicWriteFile(allocator: std.mem.Allocator, path: []const u8, content: 
 fn atomicWriteFilePosix(path: []const u8, content: []const u8) !void {
     // Build the `.tmp` path.
     var path_buf: [std.fs.max_path_bytes:0]u8 = undefined;
-    const path_z_len = std.fmt.bufPrint(path_buf[0..path_buf.len - 1], "{s}", .{path}) catch
+    const path_z_len = std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "{s}", .{path}) catch
         return error.PathTooLong;
     path_buf[path_z_len.len] = 0;
 
     var tmp_buf: [std.fs.max_path_bytes:0]u8 = undefined;
     const tmp_z_len = std.fmt.bufPrint(
-        tmp_buf[0..tmp_buf.len - 1],
+        tmp_buf[0 .. tmp_buf.len - 1],
         "{s}.tmp",
         .{path_z_len},
     ) catch return error.PathTooLong;
@@ -152,7 +151,7 @@ fn atomicWriteFileWindows(path: []const u8, content: []const u8) !void {
     tmp_w_buf[path_w.len + 2] = 'm';
     tmp_w_buf[path_w.len + 3] = 'p';
     tmp_w_buf[path_w.len + 4] = 0;
-    const tmp_w: [:0]u16 = tmp_w_buf[0..path_w.len + 4 :0];
+    const tmp_w: [:0]u16 = tmp_w_buf[0 .. path_w.len + 4 :0];
 
     // 1. CreateFileW with CREATE_NEW (equivalent to O_CREAT|O_EXCL).
     const handle: win32_apis.HANDLE = win32_apis.CreateFileW(
@@ -231,7 +230,7 @@ pub fn deleteDirectoryIfEmpty(allocator: std.mem.Allocator, path: []const u8) !v
 fn deleteDirectoryIfEmptyPosix(path: []const u8) !void {
     // NUL-terminate into a stack buffer.
     var path_buf: [std.fs.max_path_bytes:0]u8 = undefined;
-    const path_z_len = std.fmt.bufPrint(path_buf[0..path_buf.len - 1], "{s}", .{path}) catch
+    const path_z_len = std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "{s}", .{path}) catch
         return error.PathTooLong;
     path_buf[path_z_len.len] = 0;
 
@@ -265,7 +264,7 @@ fn deleteDirectoryIfEmptyWindows(path: []const u8) !void {
 fn deleteFileIfExistsPosix(path: []const u8) !void {
     // NUL-terminate into a stack buffer.
     var path_buf: [std.fs.max_path_bytes:0]u8 = undefined;
-    const path_z_len = std.fmt.bufPrint(path_buf[0..path_buf.len - 1], "{s}", .{path}) catch
+    const path_z_len = std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "{s}", .{path}) catch
         return error.PathTooLong;
     path_buf[path_z_len.len] = 0;
 
@@ -322,7 +321,7 @@ pub fn deleteDirectoryRecursively(
     switch (builtin.os.tag) {
         .linux, .macos => {
             var path_buf: [std.fs.max_path_bytes:0]u8 = undefined;
-            const path_z_len = std.fmt.bufPrint(path_buf[0..path_buf.len - 1], "{s}", .{path}) catch
+            const path_z_len = std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "{s}", .{path}) catch
                 return error.PathTooLong;
             path_buf[path_z_len.len] = 0;
             if (c.rmdir(&path_buf) != 0) return error.RmdirFailed;
@@ -335,7 +334,6 @@ pub fn deleteDirectoryRecursively(
         else => @compileError("design_io.deleteDirectoryRecursively: unsupported platform " ++ @tagName(builtin.os.tag)),
     }
 }
-
 
 // ─── Inline tests (formerly design_io_test.zig) ──────────────────────────
 

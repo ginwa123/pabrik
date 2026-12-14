@@ -966,4 +966,3 @@ pub fn execAddElement(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResult 
     const output = try wrapToolOutput(ctx.allocator, "add_element", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

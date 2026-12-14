@@ -22,7 +22,7 @@ pub const Migration119CreateSkillMetadata = struct {
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    UNIQUE (skill_id, key),
-            ++ comptime dialect.foreignKey("FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
 
@@ -58,8 +58,7 @@ pub const Migration119CreateSkillMetadata = struct {
                 defer allocator.free(id);
                 index += 1;
 
-                const insert = try std.fmt.allocPrint(
-                    allocator,
+                const insert = try std.fmt.allocPrint(allocator,
                     \\{s} INTO skill_metadata (id, skill_id, key, value, created_at, updated_at)
                     \\VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP){s}
                 , .{ dialect.insert_ignore_prefix, dialect.conflict_ignore });

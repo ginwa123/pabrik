@@ -42,7 +42,6 @@ pub fn SaveAgent(
     logger.debugFmt("Agent '{s}' saved to database for session {s}", .{ agent_name, session_id });
 }
 
-
 test "save_agent module imports" {
     // Smoke test that the module compiles and exports the public API expected by callers (isLoaded, SaveAgent).
     _ = isLoaded;

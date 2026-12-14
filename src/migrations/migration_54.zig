@@ -22,9 +22,10 @@ pub const Migration054MakeSessionQueueMessageNullable = struct {
         );
 
         // 2. Rename existing table out of the way.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "ALTER TABLE session_queue_messages " ++
-            "RENAME TO _session_queue_messages_old",
+                "RENAME TO _session_queue_messages_old",
             &[_][]const u8{},
         );
 
@@ -57,15 +58,17 @@ pub const Migration054MakeSessionQueueMessageNullable = struct {
         }
 
         // 5. Drop the renamed table.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "DROP TABLE _session_queue_messages_old",
             &[_][]const u8{},
         );
 
         // 6. Recreate the index Migration 018 added.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_session_queue_messages_session " ++
-            "ON session_queue_messages(session_id)",
+                "ON session_queue_messages(session_id)",
             &[_][]const u8{},
         );
     }

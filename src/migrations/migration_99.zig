@@ -21,8 +21,7 @@ pub const Migration099RenameListSkillsTool = struct {
         if (!try tableExists(allocator, db, table)) return;
 
         // A plain `UPDATE ...
-        const sql = try std.fmt.allocPrint(
-            allocator,
+        const sql = try std.fmt.allocPrint(allocator,
             \\{s} INTO {s} (id, {s}, tool_name, enabled, created_at)
             \\SELECT id || '_m099', {s}, 'search_skills', enabled, created_at
             \\FROM {s} WHERE tool_name = 'list_skills'{s}

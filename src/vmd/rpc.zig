@@ -113,8 +113,8 @@ pub const FailureCode = enum {
     }
 
     pub fn fromName(text: []const u8) ?FailureCode {
-        inline for (@typeInfo(FailureCode).@"enum".fields) |field| {
-            if (std.mem.eql(u8, text, field.name)) return @enumFromInt(field.value);
+        inline for (@typeInfo(FailureCode).@"enum".field_names, @typeInfo(FailureCode).@"enum".field_values) |field_name, field_value| {
+            if (std.mem.eql(u8, text, field_name)) return @enumFromInt(field_value);
         }
         return null;
     }

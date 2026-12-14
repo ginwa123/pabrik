@@ -1,6 +1,5 @@
 const std = @import("std");
 
-
 /// Helper to get pabrik data directory (~/local/share/pabrik/data/apps)
 pub fn getDataAppsDir(allocator: std.mem.Allocator, io: std.Io, environment: *const std.process.Environ.Map) ![]u8 {
     _ = io;

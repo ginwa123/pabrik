@@ -16,13 +16,13 @@ pub const PROTOCOL_VERSION: []const u8 = "2025-11-25";
 pub const ACCEPT_HEADER: []const u8 = "application/json, text/event-stream";
 
 pub const HttpError = error{
-    InvalidSseEvent,           // no `data:` field on an event we expected to carry a JSON-RPC message
-    ServerHeaderMismatch,      // 400 with HeaderMismatch error
+    InvalidSseEvent, // no `data:` field on an event we expected to carry a JSON-RPC message
+    ServerHeaderMismatch, // 400 with HeaderMismatch error
     UnsupportedProtocolVersion, // 400 with UnsupportedProtocolVersionError
-    ServerMethodNotFound,      // 404 (distinct from a legacy 404)
-    ServerReturnedError,       // other 4xx/5xx
-    InvalidJson,               // response body wasn't valid JSON-RPC
-    Unauthorized,              // 401 — the caller must run the OAuth flow
+    ServerMethodNotFound, // 404 (distinct from a legacy 404)
+    ServerReturnedError, // other 4xx/5xx
+    InvalidJson, // response body wasn't valid JSON-RPC
+    Unauthorized, // 401 — the caller must run the OAuth flow
 };
 
 // SECTION B — SSE event parser (private to this file)
@@ -508,7 +508,7 @@ pub fn listTools(allocator: std.mem.Allocator, client: *HttpClient) ![]mcp_types
     return parseToolsList(allocator, json_text) catch &[_]mcp_types.McpTool{};
 }
 
-    /// Parse a `tools/list` body into a `McpTool` slice owned by `allocator`; public so a test can drive it.
+/// Parse a `tools/list` body into a `McpTool` slice owned by `allocator`; public so a test can drive it.
 pub fn parseToolsList(allocator: std.mem.Allocator, body: []const u8) ![]mcp_types.McpTool {
     var parse_arena = std.heap.ArenaAllocator.init(allocator);
     defer parse_arena.deinit();
@@ -553,7 +553,7 @@ pub fn parseToolsList(allocator: std.mem.Allocator, body: []const u8) ![]mcp_typ
             else => continue,
         };
         const schema_v: std.json.Value = tool_obj.get("inputSchema") orelse .{ .null = {} };
-            // Take the property MAP out of the document, deep-copied: `parse_arena` dies before this returns.
+        // Take the property MAP out of the document, deep-copied: `parse_arena` dies before this returns.
         var required_names: std.ArrayList([]const u8) = .empty;
         defer required_names.deinit(allocator);
         if (mcp_types.requiredOf(schema_v)) |names| {

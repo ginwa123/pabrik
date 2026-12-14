@@ -31,7 +31,7 @@ pub fn checkProcessStatus(pid: i32) ProcessStatus {
 /// Check process status and get exit code if available This reads from /proc/PID/stat or uses waitpid if it's a child process For non-child processes, we can only …
 pub fn getProcessInfo(pid: i32) ProcessInfo {
     const status = checkProcessStatus(pid);
-    
+
     return ProcessInfo{
         .pid = pid,
         .status = status,
@@ -66,7 +66,7 @@ test "process status conversion" {
     try std.testing.expectEqualStrings("failed", statusToString(.failed));
     try std.testing.expectEqualStrings("stopped", statusToString(.stopped));
     try std.testing.expectEqualStrings("unknown", statusToString(.unknown));
-    
+
     // Test string to status
     try std.testing.expectEqual(ProcessStatus.running, stringToStatus("running"));
     try std.testing.expectEqual(ProcessStatus.completed, stringToStatus("completed"));

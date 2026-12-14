@@ -151,14 +151,10 @@ fn setupDb() !struct {
         \\    parent_id TEXT,
         \\    created_at TIMESTAMP, updated_at TIMESTAMP)
     , &.{});
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES ('item_t1', 'ws_t1', 'design', '/tmp')",
-        &.{});
-    try db.exec(alloc,
-        "INSERT INTO design_pages (id, workspace_item_id, name) " ++
-        "VALUES ('page_t1', 'item_t1', 'Test Page')",
-        &.{});
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES ('item_t1', 'ws_t1', 'design', '/tmp')", &.{});
+    try db.exec(alloc, "INSERT INTO design_pages (id, workspace_item_id, name) " ++
+        "VALUES ('page_t1', 'item_t1', 'Test Page')", &.{});
     return .{ .db = db, .threaded = threaded, .alloc = alloc };
 }
 
@@ -168,10 +164,8 @@ fn teardown(s: *@TypeOf(setupDb() catch @panic("setupDb failed in the design_ele
 }
 
 fn insertGroup(alloc: std.mem.Allocator, db: *database.Db, page_id: []const u8, id: []const u8) !void {
-    try db.exec(alloc,
-        "INSERT INTO design_page_elements (id, page_id, name, type) " ++
-        "VALUES (?, ?, ?, 'group')",
-        &.{ id, page_id, id });
+    try db.exec(alloc, "INSERT INTO design_page_elements (id, page_id, name, type) " ++
+        "VALUES (?, ?, ?, 'group')", &.{ id, page_id, id });
 }
 
 fn insertChild(alloc: std.mem.Allocator, db: *database.Db, page_id: []const u8, id: []const u8, parent_id: []const u8, x: i64, y: i64) !void {
@@ -179,16 +173,12 @@ fn insertChild(alloc: std.mem.Allocator, db: *database.Db, page_id: []const u8, 
     defer alloc.free(x_str);
     const y_str = try std.fmt.allocPrint(alloc, "{d}", .{y});
     defer alloc.free(y_str);
-    try db.exec(alloc,
-        "INSERT INTO design_page_elements (id, page_id, name, type, parent_id, x, y) " ++
-        "VALUES (?, ?, ?, 'rectangle', ?, ?, ?)",
-        &.{ id, page_id, id, parent_id, x_str, y_str });
+    try db.exec(alloc, "INSERT INTO design_page_elements (id, page_id, name, type, parent_id, x, y) " ++
+        "VALUES (?, ?, ?, 'rectangle', ?, ?, ?)", &.{ id, page_id, id, parent_id, x_str, y_str });
 }
 
 fn readParentId(alloc: std.mem.Allocator, db: *database.Db, id: []const u8) !?[]u8 {
-    var q = try db.query(alloc,
-        "SELECT COALESCE(CAST(parent_id AS TEXT), '<NULL>') FROM design_page_elements WHERE id = ?",
-        &.{id});
+    var q = try db.query(alloc, "SELECT COALESCE(CAST(parent_id AS TEXT), '<NULL>') FROM design_page_elements WHERE id = ?", &.{id});
     defer q.deinit();
     if (try q.next()) |row| {
         defer row.deinit(alloc);
@@ -260,9 +250,7 @@ test "ungroupElements reparents to the group's parent when nested" {
     try insertChild(s.alloc, &s.db, "page_t1", "a", "inner", 10, 10);
 
     // Set outer's parent_id via direct UPDATE (cheaper than re-running the test schema with nested-group support).
-    try s.db.exec(s.alloc,
-        "UPDATE design_page_elements SET parent_id = 'outer' WHERE id = 'inner'",
-        &.{});
+    try s.db.exec(s.alloc, "UPDATE design_page_elements SET parent_id = 'outer' WHERE id = 'inner'", &.{});
 
     const result = try design_model.ungroupElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
@@ -303,10 +291,8 @@ test "ungroupElements returns NotAGroup when the element is a rectangle" {
     var s = try setupDb();
     defer teardown(&s);
     // Insert a non-group element.
-    try s.db.exec(s.alloc,
-        "INSERT INTO design_page_elements (id, page_id, name, type) " ++
-        "VALUES ('notgroup', 'page_t1', 'notgroup', 'rectangle')",
-        &.{});
+    try s.db.exec(s.alloc, "INSERT INTO design_page_elements (id, page_id, name, type) " ++
+        "VALUES ('notgroup', 'page_t1', 'notgroup', 'rectangle')", &.{});
     const result = design_model.ungroupElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
         .element_id = "notgroup",

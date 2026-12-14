@@ -52,8 +52,8 @@ test "pathRelValid: a relative file path passes, every escape shape fails" {
     try testing.expect(!pathRelValid("src//main.zig"));
     try testing.expect(!pathRelValid("src/"));
     try testing.expect(!pathRelValid("a\\b"));
-    try testing.expect(!pathRelValid(&[_]u8{'a'} ** (max_path_rel_len + 1)));
-    try testing.expect(!pathRelValid(&[_]u8{'a'} ** (max_segment_len + 1)));
+    try testing.expect(!pathRelValid(&@as([max_path_rel_len + 1]u8, @splat('a'))));
+    try testing.expect(!pathRelValid(&@as([max_segment_len + 1]u8, @splat('a'))));
 }
 
 test "a write names a file and a walk may name the root" {
@@ -85,4 +85,3 @@ test "guestPath: the root joins, and nothing else is accepted" {
     try testing.expectError(error.InvalidPathRel, guestPath(allocator, "/workspace", "../../etc/shadow"));
     try testing.expectError(error.InvalidPathRel, guestPath(allocator, "/workspace", "/etc/shadow"));
 }
-

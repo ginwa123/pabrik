@@ -723,7 +723,7 @@ fn setupDb() !struct { db: database.Db, threaded: std.Io.Threaded } {
         \\  image_url TEXT,
         \\  is_feed_to_llm INTEGER,
         \\  created_at_nano 
-        ++ pabrikcore.dialect.epoch_default ++
+    ++ pabrikcore.dialect.epoch_default ++
         \\,
         \\  created_iso TEXT
         \\)
@@ -1496,4 +1496,3 @@ pub fn execCreateKanbanTask(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecR
     const output = try wrapToolOutput(ctx.allocator, "create_kanban_task", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

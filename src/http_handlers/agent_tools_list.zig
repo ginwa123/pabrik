@@ -99,34 +99,41 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // See agent_knowledge_delete.zig for why we re-create workspace_items with the full shape instead of relying on Migration 001.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
     try Migration116.up(&db, testing.allocator);
 
     // Seed: 1 agent + 4 tools in mixed enabled states.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_1', 'ws_item_1', 'write_file', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_2', 'ws_item_1', 'bash', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_3', 'ws_item_1', 'read_file', 0)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_4', 'ws_item_1', 'glob', 1)",
         &[_][]const u8{},
     );
@@ -153,11 +160,13 @@ test "useCase: agent with no tools returns empty slice" {
     defer ctx.db.deinit();
 
     // Insert a second agent with no tools.
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_empty', 'ws_1', 'agent', 'Empty')",
         &[_][]const u8{},
     );
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_empty', 'ws_item_empty', 'agent', '')",
         &[_][]const u8{},
     );

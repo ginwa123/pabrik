@@ -401,4 +401,3 @@ pub fn execSetPullRequest(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecRes
     const output = try wrapToolOutput(ctx.allocator, "set_pull_request", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

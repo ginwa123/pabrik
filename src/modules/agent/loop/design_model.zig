@@ -86,10 +86,8 @@ pub fn setDesignPage(
 
     // 1.
     const path_opt: ?[]u8 = blk: {
-        var q = try db.query(allocator,
-            "SELECT wi.path FROM workspace_items wi " ++
-            "WHERE wi.id = ? AND wi.item_type = 'design'",
-            &.{input.item_id});
+        var q = try db.query(allocator, "SELECT wi.path FROM workspace_items wi " ++
+            "WHERE wi.id = ? AND wi.item_type = 'design'", &.{input.item_id});
         defer q.deinit();
         if (try q.next()) |row| {
             defer row.deinit(allocator);
@@ -112,10 +110,8 @@ pub fn setDesignPage(
         const height_str = try std.fmt.allocPrint(allocator, "{d}", .{input.height});
         defer allocator.free(height_str);
 
-        try db.exec(allocator,
-            "UPDATE design_pages SET width = ?, height = ?, " ++
-            "updated_at = datetime('now') WHERE id = ?",
-            &.{ width_str, height_str, existing_id });
+        try db.exec(allocator, "UPDATE design_pages SET width = ?, height = ?, " ++
+            "updated_at = datetime('now') WHERE id = ?", &.{ width_str, height_str, existing_id });
         return allocator.dupe(u8, existing_id);
     }
 
@@ -146,11 +142,9 @@ pub fn setDesignPage(
     ) catch return error.BufferTooSmall;
 
     // Insert the per-page chat task FIRST so the workspace_item_tasks row exists when design_pages INSERT fires (the application-level "FK" we maintain via the …
-    try db.exec(allocator,
-        "INSERT INTO workspace_item_tasks " ++
-            "(id, name, workspace_item_id, task_type, description) " ++
-            "VALUES (?, ?, ?, 'standard', '')",
-        &.{ task_id, task_name, input.item_id });
+    try db.exec(allocator, "INSERT INTO workspace_item_tasks " ++
+        "(id, name, workspace_item_id, task_type, description) " ++
+        "VALUES (?, ?, ?, 'standard', '')", &.{ task_id, task_name, input.item_id });
 
     try db.exec(allocator,
         \\INSERT INTO design_pages (
@@ -175,10 +169,8 @@ fn findPageIdByName(
     item_id: []const u8,
     page_name: []const u8,
 ) !?[]u8 {
-    var q = try db.query(allocator,
-        "SELECT dp.id FROM design_pages dp " ++
-        "WHERE dp.workspace_item_id = ? AND dp.name = ?",
-        &.{ item_id, page_name });
+    var q = try db.query(allocator, "SELECT dp.id FROM design_pages dp " ++
+        "WHERE dp.workspace_item_id = ? AND dp.name = ?", &.{ item_id, page_name });
     defer q.deinit();
     if (try q.next()) |row| {
         defer row.deinit(allocator);
@@ -213,9 +205,7 @@ pub fn updateDesignPage(
 
     // Existence check first — distinguishes PageNotFound from a silent no-op UPDATE on a non-existent row.
     const item_id_owned: []u8 = blk: {
-        var q = try db.query(allocator,
-            "SELECT dp.workspace_item_id FROM design_pages dp WHERE dp.id = ?",
-            &.{input.page_id});
+        var q = try db.query(allocator, "SELECT dp.workspace_item_id FROM design_pages dp WHERE dp.id = ?", &.{input.page_id});
         defer q.deinit();
         const row = (try q.next()) orelse return error.PageNotFound;
         defer row.deinit(allocator);
@@ -540,11 +530,12 @@ pub fn addElement(
         \\    datetime('now'), datetime('now')
         \\)
     , &.{
-        id, input.page_id, input.name, file_path,
-        x_str, y_str, width_str, height_str, input.page_id,
-        elem_type_str, rotation_str, input.fill, corner_radius_str, opacity_str,
+        id,                input.page_id, input.name,        file_path,
+        x_str,             y_str,         width_str,         height_str,
+        input.page_id,     elem_type_str, rotation_str,      input.fill,
+        corner_radius_str, opacity_str,
         // Backend.exec binds an empty slice as SQL NULL — that's exactly what we want for `parent_id = ?` (nullable column) when the user did not pass parent_id.
-        parent_id_to_bind,
+          parent_id_to_bind,
     }) catch |err| {
         // Surface the actual sqlite error so a 500 "Failed to create element" tells the user whether it was a FK error, a NOT NULL violation, a uniqueness collision, a …
         std.log.err(
@@ -666,7 +657,10 @@ pub fn updateElement(
         owned.deinit(allocator);
     }
 
-    if (input.name) |v| { try sets.append(allocator, "name = ?"); try args.append(allocator, v); }
+    if (input.name) |v| {
+        try sets.append(allocator, "name = ?");
+        try args.append(allocator, v);
+    }
     if (input.elem_type) |v| {
         try sets.append(allocator, "type = ?");
         try args.append(allocator, @tagName(v));
@@ -696,8 +690,14 @@ pub fn updateElement(
         try owned.append(allocator, try std.fmt.allocPrint(allocator, "{d}", .{v}));
         try args.append(allocator, owned.items[owned.items.len - 1]);
     }
-    if (input.fill) |v| { try sets.append(allocator, "fill = ?"); try args.append(allocator, v); }
-    if (input.stroke) |v| { try sets.append(allocator, "stroke = ?"); try args.append(allocator, v); }
+    if (input.fill) |v| {
+        try sets.append(allocator, "fill = ?");
+        try args.append(allocator, v);
+    }
+    if (input.stroke) |v| {
+        try sets.append(allocator, "stroke = ?");
+        try args.append(allocator, v);
+    }
     if (input.stroke_width) |v| {
         try sets.append(allocator, "stroke_width = ?");
         try owned.append(allocator, try std.fmt.allocPrint(allocator, "{d}", .{v}));
@@ -713,10 +713,22 @@ pub fn updateElement(
         try owned.append(allocator, try std.fmt.allocPrint(allocator, "{d}", .{v}));
         try args.append(allocator, owned.items[owned.items.len - 1]);
     }
-    if (input.text_content) |v| { try sets.append(allocator, "text_content = ?"); try args.append(allocator, v); }
-    if (input.text_style) |v| { try sets.append(allocator, "text_style = ?"); try args.append(allocator, v); }
-    if (input.image_url) |v| { try sets.append(allocator, "image_url = ?"); try args.append(allocator, v); }
-    if (input.parent_id) |v| { try sets.append(allocator, "parent_id = ?"); try args.append(allocator, v); }
+    if (input.text_content) |v| {
+        try sets.append(allocator, "text_content = ?");
+        try args.append(allocator, v);
+    }
+    if (input.text_style) |v| {
+        try sets.append(allocator, "text_style = ?");
+        try args.append(allocator, v);
+    }
+    if (input.image_url) |v| {
+        try sets.append(allocator, "image_url = ?");
+        try args.append(allocator, v);
+    }
+    if (input.parent_id) |v| {
+        try sets.append(allocator, "parent_id = ?");
+        try args.append(allocator, v);
+    }
 
     // Cycle prevention for the parent_id assignment.
     if (input.parent_id) |new_pid| {
@@ -749,9 +761,7 @@ pub fn updateElement(
     var new_file_path_owned: ?[]u8 = null;
     defer if (new_file_path_owned) |p| allocator.free(p);
     if (input.html) |new_html| {
-        var q = try db.query(allocator,
-            "SELECT file_path FROM design_page_elements WHERE id = ?",
-            &.{input.element_id});
+        var q = try db.query(allocator, "SELECT file_path FROM design_page_elements WHERE id = ?", &.{input.element_id});
         defer q.deinit();
         const row = (try q.next()) orelse return error.ElementNotFound;
         defer row.deinit(allocator);
@@ -907,8 +917,7 @@ pub fn updateElementsBatch(
     // 2.
     var in_list_sql: std.ArrayList(u8) = .empty;
     defer in_list_sql.deinit(allocator);
-    try in_list_sql.appendSlice(allocator,
-        "SELECT COUNT(*) FROM design_page_elements WHERE page_id = ? AND id IN (");
+    try in_list_sql.appendSlice(allocator, "SELECT COUNT(*) FROM design_page_elements WHERE page_id = ? AND id IN (");
     var preflight_args: std.ArrayList([]const u8) = .empty;
     defer preflight_args.deinit(allocator);
     try preflight_args.append(allocator, input.page_id);
@@ -1069,8 +1078,7 @@ pub fn moveElementsWithDescendantsBatch(
     {
         var in_list_sql: std.ArrayList(u8) = .empty;
         defer in_list_sql.deinit(allocator);
-        try in_list_sql.appendSlice(allocator,
-            "SELECT COUNT(*) FROM design_page_elements WHERE page_id = ? AND id IN (");
+        try in_list_sql.appendSlice(allocator, "SELECT COUNT(*) FROM design_page_elements WHERE page_id = ? AND id IN (");
         var preflight_args: std.ArrayList([]const u8) = .empty;
         defer preflight_args.deinit(allocator);
         try preflight_args.append(allocator, input.page_id);
@@ -1136,8 +1144,7 @@ pub fn moveElementsWithDescendantsBatch(
         {
             var sql_buf: std.ArrayList(u8) = .empty;
             defer sql_buf.deinit(allocator);
-            try sql_buf.appendSlice(allocator,
-                "UPDATE design_page_elements SET x = x + ?, y = y + ?, updated_at = datetime('now') WHERE id IN (");
+            try sql_buf.appendSlice(allocator, "UPDATE design_page_elements SET x = x + ?, y = y + ?, updated_at = datetime('now') WHERE id IN (");
             var argv: std.ArrayList([]const u8) = .empty;
             defer argv.deinit(allocator);
             // Bind dx and dy as text — the codebase convention is that `tx.exec` only binds TEXT (see `zig-sqlite-patterns.md` §"exec / query only bind TEXT").
@@ -1447,9 +1454,7 @@ pub fn moveElementToPage(
             break :blk try std.fmt.allocPrint(allocator, "{d}", .{max_pos + 1});
         };
         defer allocator.free(next_pos_str);
-        try tx.exec(allocator,
-            "UPDATE design_page_elements SET position = ? WHERE id = ?",
-            &.{ next_pos_str, input.element_id });
+        try tx.exec(allocator, "UPDATE design_page_elements SET position = ? WHERE id = ?", &.{ next_pos_str, input.element_id });
     }
 
     // 10. Commit.
@@ -1685,16 +1690,15 @@ pub fn groupElements(
         \\    datetime('now'), datetime('now')
         \\)
     , &.{
-        new_id, input.page_id, input.parent_name, file_path,
-        x_str, y_str, width_str, height_str, z_index_str, position_str,
-        elem_type_str, "transparent",
+        new_id,      input.page_id, input.parent_name, file_path,
+        x_str,       y_str,         width_str,         height_str,
+        z_index_str, position_str,  elem_type_str,     "transparent",
     });
 
     // 7. UPDATE each child to set parent_id (within the same tx).
     var update_in_list: std.ArrayList(u8) = .empty;
     defer update_in_list.deinit(allocator);
-    try update_in_list.appendSlice(allocator,
-        "UPDATE design_page_elements SET parent_id = ? WHERE id IN (");
+    try update_in_list.appendSlice(allocator, "UPDATE design_page_elements SET parent_id = ? WHERE id IN (");
     var update_args: std.ArrayList([]const u8) = .empty;
     defer update_args.deinit(allocator);
     try update_args.append(allocator, new_id);
@@ -1990,9 +1994,7 @@ pub fn reorderElements(
 
     // 1.
     {
-        var pq = db.query(allocator,
-            "SELECT 1 FROM design_pages WHERE id = ?",
-            &.{input.page_id}) catch return error.DbError;
+        var pq = db.query(allocator, "SELECT 1 FROM design_pages WHERE id = ?", &.{input.page_id}) catch return error.DbError;
         defer pq.deinit();
         const row = (pq.next() catch return error.DbError) orelse return error.PageNotFound;
         row.deinit(allocator);
@@ -2023,9 +2025,7 @@ pub fn reorderElements(
                 continue;
             }
             // id not on this page — probe design_page_elements to see whether it exists on a DIFFERENT page (CrossPageIds) or doesn't exist at all (BadElementId).
-            var q = db.query(allocator,
-                "SELECT 1 FROM design_page_elements WHERE id = ?",
-                &.{cid}) catch return error.DbError;
+            var q = db.query(allocator, "SELECT 1 FROM design_page_elements WHERE id = ?", &.{cid}) catch return error.DbError;
             defer q.deinit();
             if (q.next() catch return error.DbError) |r| {
                 r.deinit(allocator);
@@ -2118,9 +2118,7 @@ pub fn reorderElements(
     for (all) |e| {
         const z_str = try std.fmt.allocPrint(allocator, "{d}", .{e.z_index});
         defer allocator.free(z_str);
-        db.exec(allocator,
-            "UPDATE design_page_elements SET z_index = ? WHERE id = ?",
-            &.{ z_str, e.id }) catch return error.DbError;
+        db.exec(allocator, "UPDATE design_page_elements SET z_index = ? WHERE id = ?", &.{ z_str, e.id }) catch return error.DbError;
     }
 
     // 5. Return the updated rows in their new top-to-bottom order.
@@ -2160,9 +2158,7 @@ pub fn ungroupElements(
     input: UngroupInput,
 ) UngroupError![]DesignElement {
     // 1. Look up the group element. Verify it's a group/frame.
-    var group_row = db.query(allocator,
-        "SELECT id, page_id, COALESCE(CAST(parent_id AS TEXT), ''), type FROM design_page_elements WHERE id = ?",
-        &.{input.element_id}) catch return error.DbError;
+    var group_row = db.query(allocator, "SELECT id, page_id, COALESCE(CAST(parent_id AS TEXT), ''), type FROM design_page_elements WHERE id = ?", &.{input.element_id}) catch return error.DbError;
     defer group_row.deinit();
     const maybe_g_opt = group_row.next() catch return error.DbError;
     if (maybe_g_opt == null) return error.BadGroupId;
@@ -2229,15 +2225,11 @@ pub fn ungroupElements(
 
     // 3. Reparent each child to the group's parent (or NULL).
     for (children.items) |c| {
-        db.exec(allocator,
-            "UPDATE design_page_elements SET parent_id = ? WHERE id = ?",
-            &.{ group_parent_id, c.id }) catch return error.DbError;
+        db.exec(allocator, "UPDATE design_page_elements SET parent_id = ? WHERE id = ?", &.{ group_parent_id, c.id }) catch return error.DbError;
     }
 
     // 4. Delete the group row.
-    db.exec(allocator,
-        "DELETE FROM design_page_elements WHERE id = ?",
-        &.{input.element_id}) catch return error.DbError;
+    db.exec(allocator, "DELETE FROM design_page_elements WHERE id = ?", &.{input.element_id}) catch return error.DbError;
 
     // 5. Update each child's in-memory copy to reflect the new parent_id.
     for (children.items) |*c| {
@@ -2570,9 +2562,7 @@ pub fn setElementParent(
 
     // 2. Null new_parent_id → move to top-level.
     if (new_parent_id == null) {
-        try db.exec(allocator,
-            "UPDATE design_page_elements SET parent_id = NULL, updated_at = datetime('now') WHERE id = ?",
-            &.{element_id});
+        try db.exec(allocator, "UPDATE design_page_elements SET parent_id = NULL, updated_at = datetime('now') WHERE id = ?", &.{element_id});
         return;
     }
 
@@ -2630,9 +2620,7 @@ pub fn setElementParent(
     }
 
     // 8. Apply the UPDATE.
-    try db.exec(allocator,
-        "UPDATE design_page_elements SET parent_id = ?, updated_at = datetime('now') WHERE id = ?",
-        &.{ new_pid, element_id });
+    try db.exec(allocator, "UPDATE design_page_elements SET parent_id = ?, updated_at = datetime('now') WHERE id = ?", &.{ new_pid, element_id });
 }
 
 // ─── deleteElement ────────────────────────────────────────────────────────
@@ -2675,14 +2663,10 @@ pub fn deleteElement(
     defer allocator.free(lookup.item_id);
 
     // NULL-back step: if this element is itself a parent (group/frame), orphan its children first so they become top-level again.
-    try db.exec(allocator,
-        "UPDATE design_page_elements SET parent_id = NULL WHERE parent_id = ?",
-        &.{element_id});
+    try db.exec(allocator, "UPDATE design_page_elements SET parent_id = NULL WHERE parent_id = ?", &.{element_id});
 
     // Delete the row first.
-    try db.exec(allocator,
-        "DELETE FROM design_page_elements WHERE id = ?",
-        &.{element_id});
+    try db.exec(allocator, "DELETE FROM design_page_elements WHERE id = ?", &.{element_id});
 
     // Defer-pattern: unlink file AFTER SQL succeeded.
     if (lookup.file_path.len > 0) {
@@ -2749,15 +2733,11 @@ pub fn deletePage(
         }
     }
 
-    try db.exec(allocator,
-        "DELETE FROM design_pages WHERE id = ?",
-        &.{page_id});
+    try db.exec(allocator, "DELETE FROM design_pages WHERE id = ?", &.{page_id});
 
     // Cascade-delete the paired workspace_item_tasks row.
     if (page_info.workspace_item_task_id.len > 0) {
-        db.exec(allocator,
-            "DELETE FROM workspace_item_tasks WHERE id = ?",
-            &.{page_info.workspace_item_task_id}) catch {};
+        db.exec(allocator, "DELETE FROM workspace_item_tasks WHERE id = ?", &.{page_info.workspace_item_task_id}) catch {};
     }
 
     // Per-file deletion AFTER the SQL DELETE.
@@ -2798,9 +2778,7 @@ pub fn loadElementHtml(
     db: *database.Db,
     element_id: []const u8,
 ) anyerror![]u8 {
-    var q = try db.query(allocator,
-        "SELECT de.file_path FROM design_page_elements de WHERE de.id = ?",
-        &.{element_id});
+    var q = try db.query(allocator, "SELECT de.file_path FROM design_page_elements de WHERE de.id = ?", &.{element_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.ElementNotFound;
     defer row.deinit(allocator);
@@ -2930,10 +2908,8 @@ fn setupGeometryBatchDbAndItem() !struct {
     const tmpdir_path = try testing_geometry.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_geometry_batch";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -3202,10 +3178,8 @@ fn setupReparentDbAndItem() !struct {
     const tmpdir_path = try testing_reparent.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_reparent";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -3242,8 +3216,14 @@ test "updateElement with reposition: .last_in_parent sets position to MAX(siblin
         .name = "login-card",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -3252,8 +3232,14 @@ test "updateElement with reposition: .last_in_parent sets position to MAX(siblin
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
@@ -3290,8 +3276,14 @@ test "updateElement with reposition: .last_in_parent chains to MAX+1, MAX+2, MAX
         .name = "login-card",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -3300,8 +3292,14 @@ test "updateElement with reposition: .last_in_parent chains to MAX+1, MAX+2, MAX
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_id);
 
@@ -3310,8 +3308,14 @@ test "updateElement with reposition: .last_in_parent chains to MAX+1, MAX+2, MAX
         .name = "leaf-b",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 200, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 200,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(b_id);
 
@@ -3320,8 +3324,14 @@ test "updateElement with reposition: .last_in_parent chains to MAX+1, MAX+2, MAX
         .name = "leaf-c",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 300, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 300,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(c_id);
 
@@ -3378,8 +3388,14 @@ test "updateElement with parent_id = self returns CycleDetected" {
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -3410,8 +3426,14 @@ test "updateElement with parent_id = transitive descendant returns CycleDetected
         .name = "group-a",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_a_id);
 
@@ -3420,8 +3442,14 @@ test "updateElement with parent_id = transitive descendant returns CycleDetected
         .name = "group-b",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 200, .y = 300, .width = 200, .height = 200,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 200,
+        .y = 300,
+        .width = 200,
+        .height = 200,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_b_id);
 
@@ -3430,8 +3458,14 @@ test "updateElement with parent_id = transitive descendant returns CycleDetected
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 300, .y = 400, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 300,
+        .y = 400,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
@@ -3473,8 +3507,14 @@ test "updateElement with parent_id = unrelated group succeeds (no false positive
         .name = "group-a",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_a_id);
 
@@ -3483,8 +3523,14 @@ test "updateElement with parent_id = unrelated group succeeds (no false positive
         .name = "group-b",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 600, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 600,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_b_id);
 
@@ -3520,8 +3566,14 @@ test "updateElement without reposition leaves position unchanged" {
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -3530,8 +3582,14 @@ test "updateElement without reposition leaves position unchanged" {
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
@@ -3624,10 +3682,8 @@ fn setupReparentBatchDbAndItem() !struct {
     const tmpdir_path = try testing_reparent_batch.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_reparent_batch";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -3665,8 +3721,14 @@ test "reparentElements moves 3 top-level leaves into a group; positions are 0, 1
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -3675,8 +3737,14 @@ test "reparentElements moves 3 top-level leaves into a group; positions are 0, 1
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_id);
     const b_id = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
@@ -3684,8 +3752,14 @@ test "reparentElements moves 3 top-level leaves into a group; positions are 0, 1
         .name = "leaf-b",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 200, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 200,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(b_id);
     const c_id = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
@@ -3693,8 +3767,14 @@ test "reparentElements moves 3 top-level leaves into a group; positions are 0, 1
         .name = "leaf-c",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 300, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 300,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(c_id);
 
@@ -3751,7 +3831,7 @@ test "reparentElements with new_parent_id = null moves elements to top-level" {
         \\   ('elem_nested_2', ?, 'n2', '', 0, 0, 50, 50, 0, 1,
         \\    'rectangle', 0.0, '', '', 0, 0, 1.0,
         \\    '', '', '', 'elem_g', datetime('now'), datetime('now'))
-    , &.{ctx.page_id, ctx.page_id, ctx.page_id});
+    , &.{ ctx.page_id, ctx.page_id, ctx.page_id });
 
     const ids = [_][]const u8{ "elem_nested_1", "elem_nested_2" };
     const updated = try reparentElements(alloc, &ctx.db, .{
@@ -3801,7 +3881,7 @@ test "reparentElements returns CycleDetected if ANY element would cycle, rejecti
         \\   ('elem_leaf', ?, 'leaf', '', 0, 0, 50, 50, 0, 0,
         \\    'rectangle', 0.0, '', '', 0, 0, 1.0,
         \\    '', '', '', 'elem_b', datetime('now'), datetime('now'))
-    , &.{ctx.page_id, ctx.page_id, ctx.page_id});
+    , &.{ ctx.page_id, ctx.page_id, ctx.page_id });
 
     const ids = [_][]const u8{ "elem_leaf", "elem_a" };
     const result = reparentElements(alloc, &ctx.db, .{
@@ -3842,8 +3922,14 @@ test "reparentElements returns CrossPageIds when any element is on a different p
         .name = "leaf-on-page-1",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf1);
 
@@ -3852,8 +3938,14 @@ test "reparentElements returns CrossPageIds when any element is on a different p
         .name = "leaf-on-page-2",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf2);
 
@@ -3862,8 +3954,14 @@ test "reparentElements returns CrossPageIds when any element is on a different p
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 100, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 100,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group);
 
@@ -3890,8 +3988,14 @@ test "reparentElements returns BadNewParentId when the new parent is a leaf type
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_id);
 
@@ -3900,8 +4004,14 @@ test "reparentElements returns BadNewParentId when the new parent is a leaf type
         .name = "leaf-b",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 60, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 60,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(b_id);
 
@@ -3928,8 +4038,14 @@ test "reparentElements returns BadNewParentId when the new parent does not exist
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_id);
 
@@ -3974,8 +4090,14 @@ test "reparentElements returns BadElementId when an id does not exist" {
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_id);
 
@@ -4065,10 +4187,8 @@ fn setupMoveBatchDbAndItem() !struct {
     const tmpdir_path = try testing_move_batch.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_move_batch";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -4099,9 +4219,7 @@ fn moveBatchReadX(
     db: *database.Db,
     element_id: []const u8,
 ) !i64 {
-    var q = try db.query(alloc,
-        "SELECT x FROM design_page_elements WHERE id = ?",
-        &.{element_id});
+    var q = try db.query(alloc, "SELECT x FROM design_page_elements WHERE id = ?", &.{element_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.ElementNotFound;
     defer row.deinit(alloc);
@@ -4113,9 +4231,7 @@ fn moveBatchReadY(
     db: *database.Db,
     element_id: []const u8,
 ) !i64 {
-    var q = try db.query(alloc,
-        "SELECT y FROM design_page_elements WHERE id = ?",
-        &.{element_id});
+    var q = try db.query(alloc, "SELECT y FROM design_page_elements WHERE id = ?", &.{element_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.ElementNotFound;
     defer row.deinit(alloc);
@@ -4127,9 +4243,7 @@ fn moveBatchReadWidth(
     db: *database.Db,
     element_id: []const u8,
 ) !i64 {
-    var q = try db.query(alloc,
-        "SELECT width FROM design_page_elements WHERE id = ?",
-        &.{element_id});
+    var q = try db.query(alloc, "SELECT width FROM design_page_elements WHERE id = ?", &.{element_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.ElementNotFound;
     defer row.deinit(alloc);
@@ -4149,8 +4263,14 @@ test "moveElementsWithDescendantsBatch moves a leaf with no children (cascade is
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 100, .y = 50, .width = 80, .height = 40,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 50,
+        .width = 80,
+        .height = 40,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -4184,8 +4304,14 @@ test "moveElementsWithDescendantsBatch moves a container with 2 children by the 
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 50, .y = 100, .width = 200, .height = 150,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 50,
+        .y = 100,
+        .width = 200,
+        .height = 150,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group);
 
@@ -4194,8 +4320,14 @@ test "moveElementsWithDescendantsBatch moves a container with 2 children by the 
         .name = "child1",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 70, .y = 110, .width = 30, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 70,
+        .y = 110,
+        .width = 30,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group,
     });
     defer alloc.free(child1);
@@ -4205,8 +4337,14 @@ test "moveElementsWithDescendantsBatch moves a container with 2 children by the 
         .name = "child2",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 200, .y = 200, .width = 30, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 200,
+        .y = 200,
+        .width = 30,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group,
     });
     defer alloc.free(child2);
@@ -4251,8 +4389,14 @@ test "moveElementsWithDescendantsBatch moves a container with grandchildren (dep
         .name = "parent",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 100, .width = 300, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 100,
+        .width = 300,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(parent_group);
 
@@ -4261,8 +4405,14 @@ test "moveElementsWithDescendantsBatch moves a container with grandchildren (dep
         .name = "child_group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 150, .y = 150, .width = 100, .height = 100,
-        .fill = "#cccccc", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 150,
+        .y = 150,
+        .width = 100,
+        .height = 100,
+        .fill = "#cccccc",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = parent_group,
     });
     defer alloc.free(child_group);
@@ -4272,8 +4422,14 @@ test "moveElementsWithDescendantsBatch moves a container with grandchildren (dep
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 170, .y = 170, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 170,
+        .y = 170,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = child_group,
     });
     defer alloc.free(leaf);
@@ -4307,8 +4463,14 @@ test "moveElementsWithDescendantsBatch applies width/height/rotation to root ONL
         .name = "g",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 200, .height = 150,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 200,
+        .height = 150,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group);
 
@@ -4317,8 +4479,14 @@ test "moveElementsWithDescendantsBatch applies width/height/rotation to root ONL
         .name = "c",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 10, .y = 10, .width = 80, .height = 60,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 10,
+        .y = 10,
+        .width = 80,
+        .height = 60,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group,
     });
     defer alloc.free(child);
@@ -4333,9 +4501,7 @@ test "moveElementsWithDescendantsBatch applies width/height/rotation to root ONL
     // Root: width/height/rotation all changed.
     try testing_move_batch.expectEqual(@as(i64, 500), try moveBatchReadWidth(alloc, &ctx.db, group));
     {
-        var q = try ctx.db.query(alloc,
-            "SELECT rotation FROM design_page_elements WHERE id = ?",
-            &.{group});
+        var q = try ctx.db.query(alloc, "SELECT rotation FROM design_page_elements WHERE id = ?", &.{group});
         defer q.deinit();
         const row = (try q.next()) orelse unreachable;
         defer row.deinit(alloc);
@@ -4362,8 +4528,14 @@ test "moveElementsWithDescendantsBatch with dx=0 dy=0 + width change applies onl
         .name = "l",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -4396,8 +4568,14 @@ test "moveElementsWithDescendantsBatch with multiple items: each subtree moves i
         .name = "ga",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 50, .y = 50, .width = 100, .height = 100,
-        .fill = "#ff0000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 50,
+        .y = 50,
+        .width = 100,
+        .height = 100,
+        .fill = "#ff0000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_a);
 
@@ -4406,8 +4584,14 @@ test "moveElementsWithDescendantsBatch with multiple items: each subtree moves i
         .name = "ca",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 60, .y = 60, .width = 30, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 60,
+        .y = 60,
+        .width = 30,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group_a,
     });
     defer alloc.free(child_a);
@@ -4417,8 +4601,14 @@ test "moveElementsWithDescendantsBatch with multiple items: each subtree moves i
         .name = "gb",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 500, .y = 500, .width = 100, .height = 100,
-        .fill = "#00ff00", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 500,
+        .y = 500,
+        .width = 100,
+        .height = 100,
+        .fill = "#00ff00",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_b);
 
@@ -4427,8 +4617,14 @@ test "moveElementsWithDescendantsBatch with multiple items: each subtree moves i
         .name = "cb",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 510, .y = 510, .width = 30, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 510,
+        .y = 510,
+        .width = 30,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group_b,
     });
     defer alloc.free(child_b);
@@ -4487,8 +4683,14 @@ test "moveElementsWithDescendantsBatch returns ElementNotFound for any missing e
         .name = "l",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -4535,8 +4737,14 @@ test "moveElementsWithDescendantsBatch handles deeply nested subtree (depth 3+)"
         .name = "g1",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 500, .height = 500,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 500,
+        .height = 500,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(g1);
     const g2 = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
@@ -4544,8 +4752,14 @@ test "moveElementsWithDescendantsBatch handles deeply nested subtree (depth 3+)"
         .name = "g2",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 50, .y = 50, .width = 300, .height = 300,
-        .fill = "#eeeeee", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 50,
+        .y = 50,
+        .width = 300,
+        .height = 300,
+        .fill = "#eeeeee",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = g1,
     });
     defer alloc.free(g2);
@@ -4554,8 +4768,14 @@ test "moveElementsWithDescendantsBatch handles deeply nested subtree (depth 3+)"
         .name = "g3",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 100, .width = 200, .height = 200,
-        .fill = "#dddddd", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 100,
+        .width = 200,
+        .height = 200,
+        .fill = "#dddddd",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = g2,
     });
     defer alloc.free(g3);
@@ -4564,8 +4784,14 @@ test "moveElementsWithDescendantsBatch handles deeply nested subtree (depth 3+)"
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 150, .y = 150, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 150,
+        .y = 150,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = g3,
     });
     defer alloc.free(leaf);
@@ -4668,10 +4894,8 @@ fn setupMoveToPageDbAndItem() !struct {
     const tmpdir_path = try testing_move_to_page.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_move_to_page";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -4709,9 +4933,7 @@ fn moveToPageReadPageId(
     db: *database.Db,
     element_id: []const u8,
 ) ![]u8 {
-    var q = try db.query(alloc,
-        "SELECT COALESCE(CAST(page_id AS TEXT), '') FROM design_page_elements WHERE id = ?",
-        &.{element_id});
+    var q = try db.query(alloc, "SELECT COALESCE(CAST(page_id AS TEXT), '') FROM design_page_elements WHERE id = ?", &.{element_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.ElementNotFound;
     defer row.deinit(alloc);
@@ -4724,9 +4946,7 @@ fn moveToPageReadParentId(
     db: *database.Db,
     element_id: []const u8,
 ) ![]u8 {
-    var q = try db.query(alloc,
-        "SELECT COALESCE(CAST(parent_id AS TEXT), '') FROM design_page_elements WHERE id = ?",
-        &.{element_id});
+    var q = try db.query(alloc, "SELECT COALESCE(CAST(parent_id AS TEXT), '') FROM design_page_elements WHERE id = ?", &.{element_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.ElementNotFound;
     defer row.deinit(alloc);
@@ -4747,8 +4967,14 @@ test "moveElementToPage moves a leaf with no children to another page (cascade i
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 100, .y = 50, .width = 80, .height = 40,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 50,
+        .width = 80,
+        .height = 40,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -4788,8 +5014,14 @@ test "moveElementToPage moves a group with 2 children atomically (subtree on tar
         .name = "g",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 50, .y = 100, .width = 200, .height = 150,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 50,
+        .y = 100,
+        .width = 200,
+        .height = 150,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group);
 
@@ -4798,8 +5030,14 @@ test "moveElementToPage moves a group with 2 children atomically (subtree on tar
         .name = "c1",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 70, .y = 110, .width = 30, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 70,
+        .y = 110,
+        .width = 30,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group,
     });
     defer alloc.free(child1);
@@ -4809,8 +5047,14 @@ test "moveElementToPage moves a group with 2 children atomically (subtree on tar
         .name = "c2",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 200, .y = 200, .width = 30, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 200,
+        .y = 200,
+        .width = 30,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = group,
     });
     defer alloc.free(child2);
@@ -4853,8 +5097,14 @@ test "moveElementToPage moves a group with grandchildren (depth-2 cascade)" {
         .name = "outer",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 100, .width = 300, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 100,
+        .width = 300,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(parent_group);
 
@@ -4863,8 +5113,14 @@ test "moveElementToPage moves a group with grandchildren (depth-2 cascade)" {
         .name = "inner",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 150, .y = 150, .width = 100, .height = 100,
-        .fill = "#cccccc", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 150,
+        .y = 150,
+        .width = 100,
+        .height = 100,
+        .fill = "#cccccc",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = parent_group,
     });
     defer alloc.free(child_group);
@@ -4874,8 +5130,14 @@ test "moveElementToPage moves a group with grandchildren (depth-2 cascade)" {
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 170, .y = 170, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 170,
+        .y = 170,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = child_group,
     });
     defer alloc.free(leaf);
@@ -4916,8 +5178,14 @@ test "moveElementToPage auto-clears parent_id when the parent is NOT being moved
         .name = "outer",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 400, .height = 400,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 400,
+        .height = 400,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(outer);
 
@@ -4927,8 +5195,14 @@ test "moveElementToPage auto-clears parent_id when the parent is NOT being moved
         .name = "inner",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 50, .y = 50, .width = 80, .height = 60,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 50,
+        .y = 50,
+        .width = 80,
+        .height = 60,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = outer,
     });
     defer alloc.free(inner);
@@ -4970,8 +5244,14 @@ test "moveElementToPage rejects SamePage (source == target)" {
         .name = "l",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -4999,10 +5279,8 @@ test "moveElementToPage rejects CrossDesign (target on different item)" {
     const tmp2_len = try tmp2.dir.realPath(testing_move_to_page.io, &tmp2_buf);
     const tmp2_path = try testing_move_to_page.allocator.dupe(u8, tmp2_buf[0..tmp2_len]);
     defer alloc.free(tmp2_path);
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES ('item_other', 'ws_test', 'design', ?)",
-        &.{tmp2_path});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES ('item_other', 'ws_test', 'design', ?)", &.{tmp2_path});
     const item_other_slice = try alloc.dupe(u8, "item_other");
     defer alloc.free(item_other_slice);
     const other_page_id = try setDesignPage(alloc, &ctx.db, .{
@@ -5019,8 +5297,14 @@ test "moveElementToPage rejects CrossDesign (target on different item)" {
         .name = "l",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -5048,8 +5332,14 @@ test "moveElementToPage rejects PageNotFound (target does not exist)" {
         .name = "l",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf);
 
@@ -5123,10 +5413,8 @@ fn setupUpdatePageDbAndItem() !struct {
     const item_id = try alloc.dupe(u8, "item_rename_test");
     errdefer alloc.free(item_id);
 
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, name) " ++
-            "VALUES (?, 'ws_1', 'design', 'Design Item')",
-        &.{item_id});
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, name) " ++
+        "VALUES (?, 'ws_1', 'design', 'Design Item')", &.{item_id});
 
     // Direct INSERT (skipping setDesignPage, which requires a non-empty path on workspace_items).
     const page_id = try alloc.dupe(u8, "page_rename_target");
@@ -5235,7 +5523,6 @@ test "updateDesignPage with empty name returns BadPageName" {
 
 const testing = std.testing;
 
-
 /// Open a fresh in-memory sqlite DB with the minimum tables needed for the design SQL.
 fn addElementParentSetupDbAndItem() !struct {
     db: database.Db,
@@ -5308,10 +5595,8 @@ fn addElementParentSetupDbAndItem() !struct {
     const tmpdir_path = try testing.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_add_parent";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -5351,8 +5636,14 @@ test "addElement with parent_id sets the FK on the new row" {
         .name = "login-card",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(parent_id);
 
@@ -5362,8 +5653,14 @@ test "addElement with parent_id sets the FK on the new row" {
         .name = "login-button",
         .elem_type = .rectangle,
         .html = "<div>Login</div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = parent_id,
     });
     defer alloc.free(child_id);
@@ -5397,8 +5694,14 @@ test "addElement with parent_id pointing to a non-existent element returns BadPa
         .name = "orphan",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = "elem_does_not_exist",
     });
 
@@ -5436,8 +5739,14 @@ test "addElement with parent_id on a different page returns BadParentId" {
         .name = "frame-on-page-a",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(parent_id);
 
@@ -5447,8 +5756,14 @@ test "addElement with parent_id on a different page returns BadParentId" {
         .name = "cross-page-child",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = parent_id,
     });
 
@@ -5478,8 +5793,14 @@ test "addElement with parent_id pointing to a leaf rectangle returns ParentNotCo
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_parent);
 
@@ -5489,8 +5810,14 @@ test "addElement with parent_id pointing to a leaf rectangle returns ParentNotCo
         .name = "child-of-leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         .parent_id = leaf_parent,
     });
 
@@ -5519,8 +5846,14 @@ test "addElement without parent_id defaults to top-level (empty parent_id)" {
         .name = "top-level",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
         // No .parent_id — should default to top-level.
     });
     defer alloc.free(child_id);
@@ -5532,8 +5865,6 @@ test "addElement without parent_id defaults to top-level (empty parent_id)" {
 }
 
 // Inlined from design_model_delete_page_test.zig
-
-
 
 const ITEM_ID = "item_design_delete_page_test";
 
@@ -5607,10 +5938,8 @@ fn deletePageSetupDb() !struct {
     const tmpdir_len = try tmp.dir.realPath(testing.io, &tmpdir_buf);
     const tmpdir_path = try testing.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ ITEM_ID, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ ITEM_ID, tmpdir_path });
 
     try test_db.enableForeignKeys(alloc, &db);
     return .{ .db = db, .threaded = threaded, .item_path = tmpdir_path };
@@ -5661,9 +5990,7 @@ fn deletePageInsertElementWithDiskFile(
 }
 
 fn deletePagePageIdExists(alloc: std.mem.Allocator, db: *database.Db, page_id: []const u8) !bool {
-    var q = try db.query(alloc,
-        "SELECT 1 FROM design_pages WHERE id = ?",
-        &.{page_id});
+    var q = try db.query(alloc, "SELECT 1 FROM design_pages WHERE id = ?", &.{page_id});
     defer q.deinit();
     const row = try q.next();
     if (row) |r| {
@@ -5674,9 +6001,7 @@ fn deletePagePageIdExists(alloc: std.mem.Allocator, db: *database.Db, page_id: [
 }
 
 fn deletePageElementIdExists(alloc: std.mem.Allocator, db: *database.Db, id: []const u8) !bool {
-    var q = try db.query(alloc,
-        "SELECT 1 FROM design_page_elements WHERE id = ?",
-        &.{id});
+    var q = try db.query(alloc, "SELECT 1 FROM design_page_elements WHERE id = ?", &.{id});
     defer q.deinit();
     const row = try q.next();
     if (row) |r| {
@@ -5721,7 +6046,8 @@ test "deletePage removes the design_pages row + cascade-deletes elements" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ITEM_ID,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -5729,8 +6055,13 @@ test "deletePage removes the design_pages row + cascade-deletes elements" {
     const page_dir = try std.fs.path.join(alloc, &.{ ctx.item_path, ".pabrik/design/Home" });
     defer alloc.free(page_dir);
     const elem_path = try deletePageInsertElementWithDiskFile(
-        alloc, &ctx.db, ctx.threaded.io(),
-        "elem_home_a", page_id, page_dir, "elem-home-a",
+        alloc,
+        &ctx.db,
+        ctx.threaded.io(),
+        "elem_home_a",
+        page_id,
+        page_dir,
+        "elem-home-a",
     );
     defer alloc.free(elem_path);
 
@@ -5755,7 +6086,8 @@ test "deletePage unlinks each element's HTML file individually (per-file, NOT re
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ITEM_ID,
         .page_name = "Login",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -5763,13 +6095,23 @@ test "deletePage unlinks each element's HTML file individually (per-file, NOT re
     const page_dir = try std.fs.path.join(alloc, &.{ ctx.item_path, ".pabrik/design/Login" });
     defer alloc.free(page_dir);
     const login_btn_path = try deletePageInsertElementWithDiskFile(
-        alloc, &ctx.db, ctx.threaded.io(),
-        "elem_login_button", page_id, page_dir, "login-button",
+        alloc,
+        &ctx.db,
+        ctx.threaded.io(),
+        "elem_login_button",
+        page_id,
+        page_dir,
+        "login-button",
     );
     defer alloc.free(login_btn_path);
     const forgot_link_path = try deletePageInsertElementWithDiskFile(
-        alloc, &ctx.db, ctx.threaded.io(),
-        "elem_forgot_link", page_id, page_dir, "forgot-link",
+        alloc,
+        &ctx.db,
+        ctx.threaded.io(),
+        "elem_forgot_link",
+        page_id,
+        page_dir,
+        "forgot-link",
     );
     defer alloc.free(forgot_link_path);
 
@@ -5808,7 +6150,8 @@ test "deletePage succeeds (no-op on disk) when page has no elements yet" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ITEM_ID,
         .page_name = "Empty",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -5828,14 +6171,13 @@ test "deletePage cascade-deletes the paired workspace_item_tasks row" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ITEM_ID,
         .page_name = "Chat",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
     // The paired task id is stored on design_pages.workspace_item_task_id.
-    var q = try ctx.db.query(alloc,
-        "SELECT COALESCE(CAST(workspace_item_task_id AS TEXT), '') FROM design_pages WHERE id = ?",
-        &.{page_id});
+    var q = try ctx.db.query(alloc, "SELECT COALESCE(CAST(workspace_item_task_id AS TEXT), '') FROM design_pages WHERE id = ?", &.{page_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.NoPageRow;
     defer row.deinit(alloc);
@@ -5847,9 +6189,7 @@ test "deletePage cascade-deletes the paired workspace_item_tasks row" {
     try testing.expect(was_deleted);
 
     // The paired workspace_item_tasks row must be gone.
-    var q2 = try ctx.db.query(alloc,
-        "SELECT 1 FROM workspace_item_tasks WHERE id = ?",
-        &.{task_id});
+    var q2 = try ctx.db.query(alloc, "SELECT 1 FROM workspace_item_tasks WHERE id = ?", &.{task_id});
     defer q2.deinit();
     const task_row = try q2.next();
     try testing.expect(task_row == null);
@@ -5866,15 +6206,21 @@ test "deletePage rmdirs the empty page directory (cleans up after per-file unlin
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ITEM_ID,
         .page_name = "Clean",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
     const page_dir = try std.fs.path.join(alloc, &.{ ctx.item_path, ".pabrik/design/Clean" });
     defer alloc.free(page_dir);
     const elem_path = try deletePageInsertElementWithDiskFile(
-        alloc, &ctx.db, ctx.threaded.io(),
-        "elem_clean_a", page_id, page_dir, "elem-clean-a",
+        alloc,
+        &ctx.db,
+        ctx.threaded.io(),
+        "elem_clean_a",
+        page_id,
+        page_dir,
+        "elem-clean-a",
     );
     defer alloc.free(elem_path);
 
@@ -5899,15 +6245,21 @@ test "deletePage preserves a user-dropped file inside the page directory" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ITEM_ID,
         .page_name = "Mixed",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
     const page_dir = try std.fs.path.join(alloc, &.{ ctx.item_path, ".pabrik/design/Mixed" });
     defer alloc.free(page_dir);
     const elem_path = try deletePageInsertElementWithDiskFile(
-        alloc, &ctx.db, ctx.threaded.io(),
-        "elem_mixed_a", page_id, page_dir, "elem-mixed-a",
+        alloc,
+        &ctx.db,
+        ctx.threaded.io(),
+        "elem_mixed_a",
+        page_id,
+        page_dir,
+        "elem-mixed-a",
     );
     defer alloc.free(elem_path);
 
@@ -5935,8 +6287,6 @@ test "deletePage preserves a user-dropped file inside the page directory" {
 }
 
 // Inlined from design_model_delete_parent_test.zig
-
-
 
 /// Same shape as design_model_test.zig::deleteParentSetupDbAndItem (kept inline so this file is self-contained for the static checks).
 fn deleteParentSetupDbAndItem() !struct {
@@ -6010,10 +6360,8 @@ fn deleteParentSetupDbAndItem() !struct {
     const tmpdir_path = try testing.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_delete_parent";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -6032,7 +6380,10 @@ fn deleteParentInsertElement(
     id: []const u8,
     page_id: []const u8,
     name: []const u8,
-    x: i64, y: i64, w: i64, h: i64,
+    x: i64,
+    y: i64,
+    w: i64,
+    h: i64,
     parent_id: []const u8,
 ) !void {
     const x_str = try std.fmt.allocPrint(alloc, "{d}", .{x});
@@ -6058,9 +6409,7 @@ fn deleteParentInsertElement(
 
 /// Read parent_id of a row by id.
 fn deleteParentParentIdOf(alloc: std.mem.Allocator, db: *database.Db, id: []const u8) ![]u8 {
-    var q = try db.query(alloc,
-        "SELECT COALESCE(CAST(parent_id AS TEXT), 'NULL') FROM design_page_elements WHERE id = ?",
-        &.{id});
+    var q = try db.query(alloc, "SELECT COALESCE(CAST(parent_id AS TEXT), 'NULL') FROM design_page_elements WHERE id = ?", &.{id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.NotFound;
     defer row.deinit(alloc);
@@ -6080,7 +6429,8 @@ test "deleteElement NULLs parent_id on children of a deleted parent" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6129,7 +6479,8 @@ test "deleteElement of a leaf element leaves no parent_id side-effects on others
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6162,7 +6513,8 @@ test "deleteElement of a parent with no children just deletes the row" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6178,9 +6530,6 @@ test "deleteElement of a parent with no children just deletes the row" {
 }
 
 // Inlined from design_model_group_test.zig
-
-
-
 
 /// Open a fresh in-memory sqlite DB with the minimum tables needed for the design SQL.
 fn groupSetupDbAndItem() !struct {
@@ -6254,10 +6603,8 @@ fn groupSetupDbAndItem() !struct {
     const tmpdir_path = try testing.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_group";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -6307,7 +6654,8 @@ test "groupElements creates a new parent element and reparents the children" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6367,14 +6715,16 @@ test "groupElements rejects cross-page child ids" {
     const page_a = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "A",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_a);
 
     const page_b = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "B",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_b);
 
@@ -6404,7 +6754,8 @@ test "groupElements rejects already-parented children" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6414,9 +6765,7 @@ test "groupElements rejects already-parented children" {
     defer alloc.free(child_b);
 
     // Pre-set parent_id on child_a to simulate "already parented".
-    try ctx.db.exec(alloc,
-        "UPDATE design_page_elements SET parent_id = 'elem_some_parent' WHERE id = ?",
-        &.{child_a});
+    try ctx.db.exec(alloc, "UPDATE design_page_elements SET parent_id = 'elem_some_parent' WHERE id = ?", &.{child_a});
 
     const result = groupElements(alloc, &ctx.db, .{
         .page_id = page_id,
@@ -6438,7 +6787,8 @@ test "updateElement accepts parent_id and writes it to the row" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6477,7 +6827,8 @@ test "updateElement with parent_id = null leaves existing parent_id unchanged" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6505,8 +6856,6 @@ test "updateElement with parent_id = null leaves existing parent_id unchanged" {
 }
 
 // Inlined from design_model_parent_id_test.zig
-
-
 
 // ─── Test helpers ─────────────────────────────────────────────────────────
 
@@ -6582,10 +6931,8 @@ fn parentIdSetupDbAndItem() !struct {
     const tmpdir_path = try testing.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_parent_id";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -6620,8 +6967,14 @@ test "getElement returns empty string for NULL parent_id" {
         .name = "login-card",
         .elem_type = .rectangle,
         .html = "<div>Login</div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(element_id);
 
@@ -6690,7 +7043,8 @@ test "listElements returns parent_id for every element" {
     const page_id = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "Home",
-        .width = 1440, .height = 1024,
+        .width = 1440,
+        .height = 1024,
     });
     defer alloc.free(page_id);
 
@@ -6748,7 +7102,6 @@ test "listElements returns parent_id for every element" {
 
 // Inlined from design_model_reorder_test.zig
 
-
 /// Set up an in-memory sqlite DB with the minimum tables `reorderElements` reads.
 fn reorderSetupDb() !struct {
     db: database.Db,
@@ -6801,14 +7154,10 @@ fn reorderSetupDb() !struct {
         \\    parent_id TEXT,
         \\    created_at TIMESTAMP, updated_at TIMESTAMP)
     , &.{});
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES ('item_t1', 'ws_t1', 'design', '/tmp')",
-        &.{});
-    try db.exec(alloc,
-        "INSERT INTO design_pages (id, workspace_item_id, name) " ++
-        "VALUES ('page_t1', 'item_t1', 'Test Page')",
-        &.{});
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES ('item_t1', 'ws_t1', 'design', '/tmp')", &.{});
+    try db.exec(alloc, "INSERT INTO design_pages (id, workspace_item_id, name) " ++
+        "VALUES ('page_t1', 'item_t1', 'Test Page')", &.{});
     return .{ .db = db, .threaded = threaded, .alloc = alloc };
 }
 
@@ -6821,10 +7170,8 @@ fn reorderTeardown(s: *@TypeOf(reorderSetupDb() catch @panic("reorderSetupDb fai
 fn reorderInsertEl(alloc: std.mem.Allocator, db: *database.Db, page_id: []const u8, id: []const u8, z: i64) ![]u8 {
     const z_str = try std.fmt.allocPrint(alloc, "{d}", .{z});
     defer alloc.free(z_str);
-    try db.exec(alloc,
-        "INSERT INTO design_page_elements " ++
-        "(id, page_id, name, z_index, type) VALUES (?, ?, ?, ?, 'rectangle')",
-        &.{ id, page_id, id, z_str });
+    try db.exec(alloc, "INSERT INTO design_page_elements " ++
+        "(id, page_id, name, z_index, type) VALUES (?, ?, ?, ?, 'rectangle')", &.{ id, page_id, id, z_str });
     return try alloc.dupe(u8, id);
 }
 
@@ -6904,7 +7251,7 @@ test "reorderElements bring_forward swaps the topmost selected with the next sib
     const result = try reorderElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
         .mode = .bring_forward,
-        .element_ids = &[_][]const u8{ b },
+        .element_ids = &[_][]const u8{b},
     });
     defer s.alloc.free(result);
     defer for (result) |e| freeElement(s.alloc, e);
@@ -6928,7 +7275,7 @@ test "reorderElements send_backward swaps the bottommost selected with the next 
     const result = try reorderElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
         .mode = .send_backward,
-        .element_ids = &[_][]const u8{ b },
+        .element_ids = &[_][]const u8{b},
     });
     defer s.alloc.free(result);
     defer for (result) |e| freeElement(s.alloc, e);
@@ -6947,7 +7294,7 @@ test "reorderElements returns BadElementId when an id is missing on the page" {
     const result = reorderElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
         .mode = .bring_to_front,
-        .element_ids = &[_][]const u8{ "nonexistent" },
+        .element_ids = &[_][]const u8{"nonexistent"},
     });
     try testing.expectError(error.BadElementId, result);
 }
@@ -6955,9 +7302,7 @@ test "reorderElements returns BadElementId when an id is missing on the page" {
 test "reorderElements returns CrossPageIds when an id lives on a different page" {
     var s = try reorderSetupDb();
     defer reorderTeardown(&s);
-    try s.db.exec(s.alloc,
-        "INSERT INTO design_pages (id, workspace_item_id, name) VALUES ('page_t2', 'item_t1', 'Other')",
-        &.{});
+    try s.db.exec(s.alloc, "INSERT INTO design_pages (id, workspace_item_id, name) VALUES ('page_t2', 'item_t1', 'Other')", &.{});
     const a = try reorderInsertEl(s.alloc, &s.db, "page_t1", "a", 0);
     defer s.alloc.free(a);
     const x = try reorderInsertEl(s.alloc, &s.db, "page_t2", "x", 0);
@@ -6978,7 +7323,7 @@ test "reorderElements returns PageNotFound when the page id is unknown" {
     const result = reorderElements(s.alloc, &s.db, .{
         .page_id = "ghost_page",
         .mode = .bring_to_front,
-        .element_ids = &[_][]const u8{ "anything" },
+        .element_ids = &[_][]const u8{"anything"},
     });
     try testing.expectError(error.PageNotFound, result);
 }
@@ -7015,8 +7360,6 @@ test "reorderElements returned slice contains the rows in their new top-to-botto
 }
 
 // Inlined from design_model_set_element_parent_test.zig
-
-
 
 /// Open a fresh in-memory sqlite DB with the minimum tables needed for the design SQL.
 fn setElementParentSetupDbAndItem() !struct {
@@ -7090,10 +7433,8 @@ fn setElementParentSetupDbAndItem() !struct {
     const tmpdir_path = try testing.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_set_parent";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -7133,8 +7474,14 @@ test "setElementParent moves element into existing group" {
         .name = "login-card",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -7143,8 +7490,14 @@ test "setElementParent moves element into existing group" {
         .name = "login-button",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(child_id);
 
@@ -7234,8 +7587,14 @@ test "setElementParent rejects leaf-type parent" {
         .name = "leaf-rect",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
@@ -7244,8 +7603,14 @@ test "setElementParent rejects leaf-type parent" {
         .name = "child",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(child_id);
 
@@ -7275,8 +7640,14 @@ test "setElementParent rejects non-existent element_id" {
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -7285,8 +7656,6 @@ test "setElementParent rejects non-existent element_id" {
 }
 
 // Inlined from design_model_test.zig
-
-
 
 // ─── Test helpers ─────────────────────────────────────────────────────────
 
@@ -7373,10 +7742,8 @@ fn designModelSetupDbAndItem() !struct {
 
     // Insert the workspace item row (item_type='design' with a real path).
     const item_id_const = "item_design_1";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -7476,10 +7843,8 @@ test "setDesignPage returns ItemPathMissing when workspace_item.path is empty" {
     // Insert a separate item with path=NULL.
     const no_path_item = try alloc.dupe(u8, "item_no_path");
     defer alloc.free(no_path_item);
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', NULL)",
-        &.{no_path_item});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', NULL)", &.{no_path_item});
 
     const result = setDesignPage(alloc, &ctx.db, .{
         .item_id = no_path_item,
@@ -7670,8 +8035,8 @@ test "deleteElement removes the row and unlinks the file" {
         .y = 0,
         .width = 100,
         .height = 100,
-        .fill = "#ffffff",  // `db.exec` binds `""` as NULL which would
-                            //  violate the NOT NULL constraint on fill.
+        .fill = "#ffffff", // `db.exec` binds `""` as NULL which would
+        //  violate the NOT NULL constraint on fill.
         .rotation = 0.0,
         .corner_radius = 0,
         .opacity = 1.0,
@@ -7846,21 +8211,48 @@ test "listPagesWithElements returns all pages with their elements" {
 
     // 2 elements on page1, 1 element on page2.
     const p1e1 = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
-        .page_id = page1_id, .name = "hero", .elem_type = .rectangle,
-        .html = "<div>hero</div>", .x = 0, .y = 0, .width = 100, .height = 50,
-        .fill = "#22c55e", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .page_id = page1_id,
+        .name = "hero",
+        .elem_type = .rectangle,
+        .html = "<div>hero</div>",
+        .x = 0,
+        .y = 0,
+        .width = 100,
+        .height = 50,
+        .fill = "#22c55e",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(p1e1);
     const p1e2 = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
-        .page_id = page1_id, .name = "footer", .elem_type = .rectangle,
-        .html = "<footer/>", .x = 0, .y = 1000, .width = 1440, .height = 24,
-        .fill = "#000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .page_id = page1_id,
+        .name = "footer",
+        .elem_type = .rectangle,
+        .html = "<footer/>",
+        .x = 0,
+        .y = 1000,
+        .width = 1440,
+        .height = 24,
+        .fill = "#000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(p1e2);
     const p2e1 = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
-        .page_id = page2_id, .name = "submit", .elem_type = .rectangle,
-        .html = "<button/>", .x = 100, .y = 200, .width = 200, .height = 40,
-        .fill = "#3b82f6", .rotation = 0.0, .corner_radius = 4, .opacity = 1.0,
+        .page_id = page2_id,
+        .name = "submit",
+        .elem_type = .rectangle,
+        .html = "<button/>",
+        .x = 100,
+        .y = 200,
+        .width = 200,
+        .height = 40,
+        .fill = "#3b82f6",
+        .rotation = 0.0,
+        .corner_radius = 4,
+        .opacity = 1.0,
     });
     defer alloc.free(p2e1);
 
@@ -7908,21 +8300,32 @@ test "listPagesWithElements on item where one page has zero elements" {
     const pageA = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "A",
-        .width = 100, .height = 100,
+        .width = 100,
+        .height = 100,
     });
     defer alloc.free(pageA);
 
     const pageB = try setDesignPage(alloc, &ctx.db, .{
         .item_id = ctx.item_id,
         .page_name = "B",
-        .width = 200, .height = 200,
+        .width = 200,
+        .height = 200,
     });
     defer alloc.free(pageB);
 
     const a_e1 = try addElement(alloc, &ctx.db, ctx.threaded.io(), .{
-        .page_id = pageA, .name = "thing", .elem_type = .rectangle,
-        .html = "<x/>", .x = 0, .y = 0, .width = 10, .height = 10,
-        .fill = "#fff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .page_id = pageA,
+        .name = "thing",
+        .elem_type = .rectangle,
+        .html = "<x/>",
+        .x = 0,
+        .y = 0,
+        .width = 10,
+        .height = 10,
+        .fill = "#fff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_e1);
 

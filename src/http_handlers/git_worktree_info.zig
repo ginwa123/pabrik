@@ -5,7 +5,7 @@ const gserverz = pabrik_core.gserverz;
 const git_route = @import("git_route.zig");
 
 /// Domain error set for the worktree-info use case.
-const WorktreeInfoError = error{ NotARepository };
+const WorktreeInfoError = error{NotARepository};
 
 /// Result of gathering worktree info.
 const WorktreeInfoResult = struct {

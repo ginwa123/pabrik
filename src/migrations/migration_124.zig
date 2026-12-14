@@ -58,7 +58,8 @@ test "Migration124 leaves a routine that never chose a model on the backend casc
     defer ctx.threaded.deinit();
     const db = &ctx.db;
 
-    try db.exec(alloc,
+    try db.exec(
+        alloc,
         "INSERT INTO workspace_routines (id, workspace_item_id) VALUES ('r_old', 'r_old')",
         &[_][]const u8{},
     );
@@ -78,7 +79,8 @@ test "Migration124 keeps the model an already-migrated routine chose" {
     const db = &ctx.db;
 
     try Migration124AddRoutineSelectedProfileModel.up(db, alloc);
-    try db.exec(alloc,
+    try db.exec(
+        alloc,
         "INSERT INTO workspace_routines (id, workspace_item_id, selected_profile_model) " ++
             "VALUES ('r_new', 'r_new', '900ribu')",
         &[_][]const u8{},

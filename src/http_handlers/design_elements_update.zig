@@ -350,10 +350,8 @@ fn setupUpdateReparentDbAndItem() !struct {
     const tmpdir_path = try testing_update_reparent.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_update_reparent";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -390,8 +388,14 @@ test "useCase accepts parent_id + reposition and returns the updated element" {
         .name = "login-card",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -400,8 +404,14 @@ test "useCase accepts parent_id + reposition and returns the updated element" {
         .name = "leaf-a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
@@ -452,8 +462,14 @@ test "useCase returns CycleDetected (which the handler maps to 400) when reparen
         .name = "group-a",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_a_id);
 
@@ -462,18 +478,35 @@ test "useCase returns CycleDetected (which the handler maps to 400) when reparen
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 300, .y = 400, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 300,
+        .y = 400,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
     const pre_output = try useCase(alloc, &ctx.db, .{
         .element_id = leaf_id,
-        .name = null, .elem_type = null, .html = null,
-        .x = null, .y = null, .width = null, .height = null,
-        .rotation = null, .fill = null, .stroke = null,
-        .stroke_width = null, .corner_radius = null, .opacity = null,
-        .text_content = null, .text_style = null, .image_url = null,
+        .name = null,
+        .elem_type = null,
+        .html = null,
+        .x = null,
+        .y = null,
+        .width = null,
+        .height = null,
+        .rotation = null,
+        .fill = null,
+        .stroke = null,
+        .stroke_width = null,
+        .corner_radius = null,
+        .opacity = null,
+        .text_content = null,
+        .text_style = null,
+        .image_url = null,
         .parent_id = group_a_id,
         .reposition = .last_in_parent,
     });
@@ -481,11 +514,22 @@ test "useCase returns CycleDetected (which the handler maps to 400) when reparen
 
     const result = useCase(alloc, &ctx.db, .{
         .element_id = group_a_id,
-        .name = null, .elem_type = null, .html = null,
-        .x = null, .y = null, .width = null, .height = null,
-        .rotation = null, .fill = null, .stroke = null,
-        .stroke_width = null, .corner_radius = null, .opacity = null,
-        .text_content = null, .text_style = null, .image_url = null,
+        .name = null,
+        .elem_type = null,
+        .html = null,
+        .x = null,
+        .y = null,
+        .width = null,
+        .height = null,
+        .rotation = null,
+        .fill = null,
+        .stroke = null,
+        .stroke_width = null,
+        .corner_radius = null,
+        .opacity = null,
+        .text_content = null,
+        .text_style = null,
+        .image_url = null,
         .parent_id = leaf_id,
         .reposition = null,
     });
@@ -512,19 +556,36 @@ test "useCase rejects an invalid reposition string with BadReparent (handler map
         .name = "leaf",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf_id);
 
     // The wire layer translates "garbage" to null (since it's not "last_in_parent"); the useCase then no-ops on reposition and either succeeds or rejects based on …
     const result = useCase(alloc, &ctx.db, .{
         .element_id = leaf_id,
-        .name = null, .elem_type = null, .html = null,
-        .x = null, .y = null, .width = null, .height = null,
-        .rotation = null, .fill = null, .stroke = null,
-        .stroke_width = null, .corner_radius = null, .opacity = null,
-        .text_content = null, .text_style = null, .image_url = null,
+        .name = null,
+        .elem_type = null,
+        .html = null,
+        .x = null,
+        .y = null,
+        .width = null,
+        .height = null,
+        .rotation = null,
+        .fill = null,
+        .stroke = null,
+        .stroke_width = null,
+        .corner_radius = null,
+        .opacity = null,
+        .text_content = null,
+        .text_style = null,
+        .image_url = null,
         .parent_id = null,
         .reposition = null,
     });

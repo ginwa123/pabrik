@@ -322,5 +322,5 @@ test "queryNameValid: a real name passes, a port or a shape does not" {
     try testing.expect(!queryNameValid("example.com."));
     try testing.expect(!queryNameValid("localhost"));
     try testing.expect(!queryNameValid("a b.com"));
-    try testing.expect(!queryNameValid(&[_]u8{'a'} ** 254));
+    try testing.expect(!queryNameValid(&@as([254]u8, @splat('a'))));
 }

@@ -128,8 +128,9 @@ pub const Classification = enum {
 };
 
 const QUOTA_PATTERNS = [_][]const u8{
-    "quota", "rate limit", "rate_limit", "ratelimit",
-    "exceeded", "free tier", "free_tier", "freetier", "too many requests",
+    "quota",             "rate limit", "rate_limit", "ratelimit",
+    "exceeded",          "free tier",  "free_tier",  "freetier",
+    "too many requests",
 };
 
 pub fn classify(status: u16, body: []const u8) Classification {
@@ -291,7 +292,9 @@ pub fn hostMismatchEnvelope(alloc: std.mem.Allocator, resolved: Resolved, reques
     try j.key("error");
     var msg: std.ArrayList(u8) = .empty;
     defer msg.deinit(alloc);
-    try msg.print(alloc, "web_search refused: curl host '{s}' does not match the pinned host '{s}' for provider '{s}'. The key was not sent.",
+    try msg.print(
+        alloc,
+        "web_search refused: curl host '{s}' does not match the pinned host '{s}' for provider '{s}'. The key was not sent.",
         .{ requested, pinned, resolved.provider },
     );
     try j.str(msg.items);
@@ -376,7 +379,9 @@ pub fn quotaEnvelope(alloc: std.mem.Allocator, resolved: Resolved, status: u16) 
     try j.key("error");
     var msg: std.ArrayList(u8) = .empty;
     defer msg.deinit(alloc);
-    try msg.print(alloc, "Search provider '{s}' quota exhausted (HTTP {d}).",
+    try msg.print(
+        alloc,
+        "Search provider '{s}' quota exhausted (HTTP {d}).",
         .{ resolved.provider, status },
     );
     try j.str(msg.items);
@@ -399,7 +404,9 @@ pub fn badCredentialEnvelope(alloc: std.mem.Allocator, resolved: Resolved, statu
     try j.key("error");
     var msg: std.ArrayList(u8) = .empty;
     defer msg.deinit(alloc);
-    try msg.print(alloc, "Search provider '{s}' rejected the credential (HTTP {d}). Check the key in Settings → Web Search.",
+    try msg.print(
+        alloc,
+        "Search provider '{s}' rejected the credential (HTTP {d}). Check the key in Settings → Web Search.",
         .{ resolved.provider, status },
     );
     try j.str(msg.items);
@@ -418,7 +425,9 @@ pub fn providerErrorEnvelope(alloc: std.mem.Allocator, resolved: Resolved, statu
     try j.key("error");
     var msg: std.ArrayList(u8) = .empty;
     defer msg.deinit(alloc);
-    try msg.print(alloc, "Search provider '{s}' returned HTTP {d}.",
+    try msg.print(
+        alloc,
+        "Search provider '{s}' returned HTTP {d}.",
         .{ resolved.provider, status },
     );
     try j.str(msg.items);
@@ -982,10 +991,10 @@ test "web_search: every error envelope carries a named flag" {
     defer for (cases) |c| alloc.free(c);
 
     const flags = [_][]const u8{
-        "missing_key_site",     "unexpected_key_site", "host_mismatch",
-        "unsafe_pinned_url",    "invalid_curl",        "exhausted",
-        "http_status",          "http_status",         "provider",
-        "unknown_provider",     "configured",
+        "missing_key_site",  "unexpected_key_site", "host_mismatch",
+        "unsafe_pinned_url", "invalid_curl",        "exhausted",
+        "http_status",       "http_status",         "provider",
+        "unknown_provider",  "configured",
     };
     for (cases, flags) |env, flag| {
         std.testing.expect(std.mem.indexOf(u8, env, flag) != null) catch |err| {
@@ -1144,4 +1153,3 @@ test "wrapToolOutput keeps `data` when success is true" {
     defer alloc.free(out);
     try exec_testing.expect(std.mem.indexOf(u8, out, "\"data\":{\"provider\":\"tinyfish\"}") != null);
 }
-

@@ -31,7 +31,7 @@ pub const Entry = struct {
     in_flight: u32 = 0,
     /// The VMM this workspace is running, as last seen.
     last_pid: i64 = 0,
-    jobs: [max_jobs]Job = [_]Job{.{}} ** max_jobs,
+    jobs: [max_jobs]Job = @splat(.{}),
     job_count: usize = 0,
     /// The VMM's CPU clock at the last sample, so a sweep can take a delta.
     cpu_ticks: u64 = 0,

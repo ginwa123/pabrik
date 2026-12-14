@@ -22,8 +22,7 @@ pub const Migration120GrantSetSkillMetadata = struct {
         if (!try tableExists(allocator, db)) return;
 
         // One statement, no cursor held across writes: the subquery is evaluated first, and the conflict clause makes a replay a no-op on the UNIQUE (config_id …
-        const statement = try std.fmt.allocPrint(
-            allocator,
+        const statement = try std.fmt.allocPrint(allocator,
             \\{s} INTO agent_config_tools (id, config_id, tool_name, enabled, created_at)
             \\SELECT id || '_m120', config_id, 'set_skill_metadata', enabled, COALESCE(created_at, {s})
             \\FROM agent_config_tools WHERE tool_name = 'edit_skill'{s}

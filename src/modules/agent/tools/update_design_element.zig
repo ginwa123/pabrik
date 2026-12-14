@@ -732,4 +732,3 @@ pub fn execUpdateElement(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResu
     const output = try wrapToolOutput(ctx.allocator, "update_element", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

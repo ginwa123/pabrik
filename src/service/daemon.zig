@@ -227,7 +227,6 @@ const win32_apis = if (builtin.os.tag == .windows) struct {
 /// Sentinel env var name.
 const PABRIK_DAEMON_CHILD: [:0]const u16 = std.unicode.utf8ToUtf16LeStringLiteral("PABRIK_DAEMON_CHILD");
 
-
 fn daemonizeWindows(allocator: std.mem.Allocator) DaemonError!void {
     // 1.
     const sentinel = getEnvVarW(allocator, PABRIK_DAEMON_CHILD) catch null;
@@ -425,7 +424,7 @@ fn buildCommandLine(buf: []u16, exe_path: [:0]const u16) ![:0]u16 {
     if (needed > buf.len) return error.PathTooLong;
 
     buf[0] = '"';
-    @memcpy(buf[1..1 + exe_path.len], exe_path[0..exe_path.len]);
+    @memcpy(buf[1 .. 1 + exe_path.len], exe_path[0..exe_path.len]);
     buf[1 + exe_path.len] = '"';
     buf[1 + exe_path.len + 1] = 0;
     return buf[0 .. 1 + exe_path.len + 1 :0];
@@ -550,7 +549,7 @@ test "mkdirP creates all parent dirs of a fresh nested path" {
     defer testing.allocator.free(path);
     @memcpy(path[0..tmp_dir_path.len], tmp_dir_path);
     path[tmp_dir_path.len] = '/';
-    @memcpy(path[tmp_dir_path.len + 1..], leaf);
+    @memcpy(path[tmp_dir_path.len + 1 ..], leaf);
 
     // Pre-condition: the deeply-nested dir does not exist.
     var pre_z: [std.fs.max_path_bytes:0]u8 = undefined;

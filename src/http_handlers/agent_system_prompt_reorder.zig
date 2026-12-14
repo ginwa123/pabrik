@@ -123,7 +123,8 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // See agent_knowledge_delete.zig for why we re-create workspace_items with the full shape instead of relying on Migration 001.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
@@ -131,23 +132,28 @@ fn setupDb() !TestCtx {
     // Production DBs run every migration in order — the harness must mirror that, or the agent_system_prompt table (Migration 080) is missing.
 
     // Seed: 1 agent + 3 system-prompt rows (position 0, 1, 2).
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('asp_1', 'ws_item_1', 'A', 'body a', 0)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('asp_2', 'ws_item_1', 'B', 'body b', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('asp_3', 'ws_item_1', 'C', 'body c', 2)",
         &[_][]const u8{},
     );
@@ -160,7 +166,8 @@ fn readPosition(
     allocator: std.mem.Allocator,
     id: []const u8,
 ) !i64 {
-    var q = try db.query(allocator,
+    var q = try db.query(
+        allocator,
         "SELECT position FROM agent_config_system_prompt WHERE id = ?",
         &[_][]const u8{id},
     );

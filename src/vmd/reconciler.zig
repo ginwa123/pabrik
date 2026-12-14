@@ -23,9 +23,9 @@ pub const State = enum(u8) {
     }
 
     pub fn parse(text: []const u8) ?State {
-        inline for (@typeInfo(State).@"enum".fields) |field| {
-            const value: State = @enumFromInt(field.value);
-            if (std.mem.eql(u8, text, value.name())) return value;
+        inline for (@typeInfo(State).@"enum".field_names, @typeInfo(State).@"enum".field_values) |field_name, field_value| {
+            const value: State = @enumFromInt(field_value);
+            if (std.mem.eql(u8, text, field_name)) return value;
         }
         return null;
     }
@@ -600,7 +600,8 @@ pub const Reconciler = struct {
 };
 
 pub const Sweep = struct {
-    workspaces: u32 = 0,    ready: u32 = 0,
+    workspaces: u32 = 0,
+    ready: u32 = 0,
     starting: u32 = 0,
     absent: u32 = 0,
     failed: u32 = 0,
@@ -825,7 +826,7 @@ const Fake = struct {
     boot_error: bool = false,
     boot_pid: i64 = 777,
     /// The pids the fake reports as running.
-    live: [8]i64 = .{0} ** 8,
+    live: [8]i64 = @splat(0),
     live_count: usize = 0,
     /// What /proc would say about this fake's VMM.
     cpu_ticks: ?u64 = 100,

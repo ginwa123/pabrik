@@ -26,7 +26,8 @@ pub const Migration085AddSessionProgressiveTool = struct {
         defer allocator.free(ddl);
         try db.exec(allocator, ddl, &[_][]const u8{});
 
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_session_progressive_tool_session ON session_progressive_tool(session_id)",
             &[_][]const u8{},
         );

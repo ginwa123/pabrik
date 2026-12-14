@@ -298,12 +298,12 @@ pub fn gitPrDiffHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest, re
     // Reject flag-like refs to prevent argv injection (SEC-21).
     if (base_param) |b| {
         if (b.len > 0 and b[0] == '-') {
-            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeGitStatusErrorResponse(allocator, "base must not start with '-'" ) });
+            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeGitStatusErrorResponse(allocator, "base must not start with '-'") });
         }
     }
     if (head_param) |h| {
         if (h.len > 0 and h[0] == '-') {
-            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeGitStatusErrorResponse(allocator, "head must not start with '-'" ) });
+            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeGitStatusErrorResponse(allocator, "head must not start with '-'") });
         }
     }
 

@@ -309,13 +309,13 @@ pub fn answerAddresses(allocator: std.mem.Allocator, reply: []const u8) ![]Answe
         const rd = at + 10;
         if (rd + rdlen > reply.len) break;
         if (rtype == 1 and rdlen == 4) {
-            var addr = [_]u8{0} ** 16;
+            var addr: [16]u8 = @splat(0);
             addr[10] = 0xff;
             addr[11] = 0xff;
             @memcpy(addr[12..16], reply[rd .. rd + 4]);
             try out.append(allocator, .{ .v6 = false, .addr = addr });
         } else if (rtype == 28 and rdlen == 16) {
-            var addr = [_]u8{0} ** 16;
+            var addr: [16]u8 = @splat(0);
             @memcpy(addr[0..16], reply[rd .. rd + 16]);
             try out.append(allocator, .{ .v6 = true, .addr = addr });
         }
@@ -461,8 +461,8 @@ var registry = struct {
     lock: std.atomic.Mutex = .unlocked,
     count: usize = 0,
     keys: [max_listeners][max_path_bytes]u8 = undefined,
-    lens: [max_listeners]usize = [_]usize{0} ** max_listeners,
-    fds: [max_listeners]linux.fd_t = [_]linux.fd_t{-1} ** max_listeners,
+    lens: [max_listeners]usize = @splat(0),
+    fds: [max_listeners]linux.fd_t = @splat(-1),
 
     fn lockIt(self: *@This()) void {
         while (!self.lock.tryLock()) std.atomic.spinLoopHint();
@@ -531,7 +531,7 @@ fn bindListener(
     const rc = linux.socket(unix_af, sock_stream | linux.SOCK.CLOEXEC, 0);
     if (linux.errno(rc) != .SUCCESS) return null;
     const fd: linux.fd_t = @intCast(rc);
-    var addr = SockaddrUn{ .family = unix_af, .path = [_]u8{0} ** 108 };
+    var addr = SockaddrUn{ .family = unix_af, .path = @splat(0) };
     @memcpy(addr.path[0..key.len], key);
     if (linux.errno(linux.bind(fd, @ptrCast(&addr), @sizeOf(SockaddrUn))) != .SUCCESS) {
         _ = linux.close(fd);
@@ -1242,14 +1242,14 @@ test "a v6 answer inside the host is denied in its own family" {
     var b = ResponseBuilder{};
     b.header(0x0202, 0x81, 1, 1);
     b.question("rebind.example.com");
-    var loopback = [_]u8{0} ** 16;
+    var loopback: [16]u8 = @splat(0);
     loopback[15] = 1;
     b.answerAAAA(loopback);
     var out: [64]u8 = undefined;
     var scratch: [max_answers]Answer = undefined;
     try testing.expectEqualStrings("0000:0000:0000:0000:0000:0000:0000:0001", deniedAnswer(b.text(), &out, &scratch).?);
 
-    var mapped = [_]u8{0} ** 16;
+    var mapped: [16]u8 = @splat(0);
     mapped[10] = 0xff;
     mapped[11] = 0xff;
     mapped[12] = 169;

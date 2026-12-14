@@ -126,7 +126,7 @@ pub const TextFormatter = struct {
 
         // Location (file:line)
         if (self.include_location and entry.file != null) {
-            try list.print(allocator, "[{s}:{d}] ", .{entry.file.?, entry.line.?});
+            try list.print(allocator, "[{s}:{d}] ", .{ entry.file.?, entry.line.? });
         }
 
         // Message
@@ -298,10 +298,10 @@ test "TextFormatter produces correct output" {
         .request_id = "REQ-20240101-120000-ab12",
         .message = "Test message",
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     try std.testing.expect(std.mem.indexOf(u8, output, "[INFO]") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "REQ-20240101-120000-ab12") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "Test message") != null);
@@ -315,14 +315,14 @@ test "JsonFormatter produces valid JSON" {
         .request_id = "REQ-20240101-120000-ab12",
         .message = "Test message",
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     // Verify it's valid JSON
     const parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, output, .{});
     defer parsed.deinit();
-    
+
     try std.testing.expectEqualStrings("INFO", parsed.value.object.get("level").?.string);
     try std.testing.expectEqualStrings("Test message", parsed.value.object.get("message").?.string);
 }
@@ -335,10 +335,10 @@ test "ColorFormatter includes ANSI codes" {
         .request_id = null,
         .message = "Error message",
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     // Should contain ANSI reset code
     try std.testing.expect(std.mem.indexOf(u8, output, "\x1b[0m") != null);
     // Should contain red color for error level
@@ -362,10 +362,10 @@ test "LogEntry with context" {
         .message = "User logged in",
         .context = "user_id=123",
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     try std.testing.expect(std.mem.indexOf(u8, output, "User logged in") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "(user_id=123)") != null);
 }
@@ -381,10 +381,10 @@ test "TextFormatter with location" {
         .file = "test.zig",
         .line = 42,
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     try std.testing.expect(std.mem.indexOf(u8, output, "[INFO]") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "[test.zig:42]") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "Test message") != null);
@@ -401,10 +401,10 @@ test "ColorFormatter with location" {
         .file = "main.zig",
         .line = 100,
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     try std.testing.expect(std.mem.indexOf(u8, output, "ERROR") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "[main.zig:100]") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "Error occurred") != null);
@@ -420,14 +420,14 @@ test "JsonFormatter with location" {
         .file = "app.zig",
         .line = 25,
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     // Verify it's valid JSON
     const parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, output, .{});
     defer parsed.deinit();
-    
+
     try std.testing.expectEqualStrings("WARN", parsed.value.object.get("level").?.string);
     try std.testing.expectEqualStrings("app.zig", parsed.value.object.get("file").?.string);
     try std.testing.expectEqual(@as(i64, 25), parsed.value.object.get("line").?.integer);
@@ -443,10 +443,10 @@ test "TextFormatter without location when disabled" {
         .file = "test.zig",
         .line = 42,
     };
-    
+
     const output = try formatter_inst.formatter().format(std.testing.allocator, entry);
     defer std.testing.allocator.free(output);
-    
+
     // Location should NOT appear when disabled
     try std.testing.expect(std.mem.indexOf(u8, output, "[test.zig:42]") == null);
     try std.testing.expect(std.mem.indexOf(u8, output, "Test message") != null);

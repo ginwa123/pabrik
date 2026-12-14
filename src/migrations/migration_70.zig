@@ -25,14 +25,13 @@ pub const Migration070AddAgentMemories = struct {
         , &[_][]const u8{});
 
         // 2. updated_at index for future "recent memories" surfaces.
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_memories_updated " ++
-                "ON agent_memories(updated_at DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_memories_updated " ++
+            "ON agent_memories(updated_at DESC)", &[_][]const u8{});
 
         // 3.
         if (dialect.is_postgres) {
-            const fts_index = try std.fmt.allocPrint(allocator,
+            const fts_index = try std.fmt.allocPrint(
+                allocator,
                 "CREATE INDEX IF NOT EXISTS idx_agent_memories_fts ON agent_memories USING gin ({s})",
                 .{dialect.tsVectorText("COALESCE(content, '') || ' ' || COALESCE(tags, '')")},
             );

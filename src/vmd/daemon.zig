@@ -68,7 +68,7 @@ fn lockResize(dir: []const u8) ?linux.fd_t {
     // A workspace that never booted has no directory yet, and a resize may be the first thing that ever asks for one.
     vm_client.ensureDir(dir) catch return null;
     var path_buf: [4096]u8 = undefined;
-    const path = std.fmt.bufPrintZ(&path_buf, "{s}/resize.lock", .{dir}) catch return null;
+    const path = std.fmt.bufPrintSentinel(&path_buf, "{s}/resize.lock", .{dir}, 0) catch return null;
     const rc = linux.open(path, .{ .ACCMODE = .RDWR, .CREAT = true, .CLOEXEC = true }, 0o600);
     if (linux.errno(rc) != .SUCCESS) return null;
     const fd: linux.fd_t = @intCast(rc);
@@ -292,7 +292,7 @@ fn listenUnix(path: []const u8) !linux.fd_t {
     const fd: linux.fd_t = @intCast(rc);
     errdefer _ = linux.close(fd);
 
-    var addr = SockaddrUn{ .family = unix_af, .path = [_]u8{0} ** 108 };
+    var addr = SockaddrUn{ .family = unix_af, .path = @splat(0) };
     @memcpy(addr.path[0..path.len], path);
     if (linux.errno(linux.bind(fd, @ptrCast(&addr), @sizeOf(SockaddrUn))) != .SUCCESS) {
         return Error.BindFailed;

@@ -157,21 +157,11 @@ test "makeCrossProjectCwdContext: lists sibling paths from workspace_items only"
     var ctx = try setupDb();
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_self', 'ws_1', 'kanban', 'Self', '/tmp/self', 2)",
-        &[_][]const u8{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_a', 'ws_1', 'kanban', 'Alpha', '/tmp/alpha', 1)",
-        &[_][]const u8{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_b', 'ws_1', 'agent', 'Beta', '/tmp/beta', 0)",
-        &[_][]const u8{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_empty', 'ws_1', 'kanban', 'Empty', '', 3)",
-        &[_][]const u8{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id, created_at, updated_at, task_type) VALUES ('task_1', 'T', 'item_self', datetime('now'), datetime('now'), 'standard')",
-        &[_][]const u8{});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_self', 'ws_1', 'kanban', 'Self', '/tmp/self', 2)", &[_][]const u8{});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_a', 'ws_1', 'kanban', 'Alpha', '/tmp/alpha', 1)", &[_][]const u8{});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_b', 'ws_1', 'agent', 'Beta', '/tmp/beta', 0)", &[_][]const u8{});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES ('item_empty', 'ws_1', 'kanban', 'Empty', '', 3)", &[_][]const u8{});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id, created_at, updated_at, task_type) VALUES ('task_1', 'T', 'item_self', datetime('now'), datetime('now'), 'standard')", &[_][]const u8{});
     const result = try makeCrossProjectCwdContext(alloc, &ctx.db, "task_1");
     defer alloc.free(result);
     try testing.expect(std.mem.indexOf(u8, result, "Sibling project directories:") != null);

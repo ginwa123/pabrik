@@ -86,7 +86,7 @@ pub fn argvFor(artifacts: Artifacts, socket_path: []const u8, buf: *[max_argv][]
         "--kernel",     artifacts.kernel,
         "--fc",         artifacts.fc,
         "--root",       artifacts.root,
-        "",             "", // the agent, when there is one
+        "", "", // the agent, when there is one
     };
     // The twelve fixed words (the program, the command and five pairs); the two agent slots follow when there is one.
     var len: usize = 12;
