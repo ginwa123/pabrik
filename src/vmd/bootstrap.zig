@@ -303,11 +303,11 @@ fn spawnDetached(a: std.mem.Allocator, artifacts: Artifacts, socket_path: []cons
     const words = argvFor(artifacts, socket_path, &words_buf);
     const argv = a.allocSentinel(?[*:0]const u8, words.len, null) catch return null;
     for (words, 0..) |word, i| {
-        const copy = a.dupeZ(u8, word) catch return null;
+        const copy = a.dupeSentinel(u8, word, 0) catch return null;
         argv[i] = copy.ptr;
     }
     const log_text = std.fmt.allocPrint(a, "{s}/vmd.log", .{artifacts.root}) catch return null;
-    const log_path = a.dupeZ(u8, log_text) catch return null;
+    const log_path = a.dupeSentinel(u8, log_text, 0) catch return null;
     const envp = [_:null]?[*:0]const u8{ "PATH=/usr/local/bin:/usr/bin:/bin", null };
 
     std.log.info("--saas: launching {s} {s} {s} {s} {s} {s}", .{

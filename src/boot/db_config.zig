@@ -180,7 +180,7 @@ fn freshDbPath(dir: *std.testing.TmpDir, name: []const u8) ![:0]const u8 {
     const dir_len = try dir.dir.realPath(std.testing.io, &dir_buf);
     const joined = try std.fs.path.join(std.testing.allocator, &.{ dir_buf[0..dir_len], name });
     defer std.testing.allocator.free(joined);
-    return std.testing.allocator.dupeZ(u8, joined);
+    return std.testing.allocator.dupeSentinel(u8, joined, 0);
 }
 
 test "the policy pabrik opens with is the policy the connection reports" {

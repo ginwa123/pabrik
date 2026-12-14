@@ -148,7 +148,7 @@ const Shell = struct {
             self.on_picker = false;
         }
         self.rememberUrl(url) catch return;
-        const url_z = self.allocator.dupeZ(u8, url) catch return;
+        const url_z = self.allocator.dupeSentinel(u8, url, 0) catch return;
         defer self.allocator.free(url_z);
         _ = webview_lib.navigate(view, url_z.ptr);
     }
@@ -164,7 +164,7 @@ const Shell = struct {
         if (comptime builtin.os.tag == .windows) {
             pointWebView2AtBundledRuntime(self.allocator, self.self_exe_path);
         }
-        const url_z = try self.allocator.dupeZ(u8, url);
+        const url_z = try self.allocator.dupeSentinel(u8, url, 0);
         defer self.allocator.free(url_z);
         try self.run(cfg, .{ .url = url_z.ptr });
     }
@@ -178,7 +178,7 @@ const Shell = struct {
         self.on_picker = true;
         const html = try server_picker.renderPage(self.allocator, self.url orelse "", reason.note());
         defer self.allocator.free(html);
-        const html_z = try self.allocator.dupeZ(u8, html);
+        const html_z = try self.allocator.dupeSentinel(u8, html, 0);
         defer self.allocator.free(html_z);
         try self.run(cfg, .{ .html = html_z.ptr });
     }
@@ -190,13 +190,13 @@ const Shell = struct {
         self.bindPicker(view);
         const html = server_picker.renderPage(self.allocator, self.url orelse "", reason.note()) catch return;
         defer self.allocator.free(html);
-        const html_z = self.allocator.dupeZ(u8, html) catch return;
+        const html_z = self.allocator.dupeSentinel(u8, html, 0) catch return;
         defer self.allocator.free(html_z);
         _ = webview_lib.showHtml(view, html_z.ptr);
     }
 
     fn run(self: *Shell, cfg: cli.Config, page: webview_lib.Page) !void {
-        const title_z = try self.allocator.dupeZ(u8, cfg.title);
+        const title_z = try self.allocator.dupeSentinel(u8, cfg.title, 0);
         defer self.allocator.free(title_z);
 
         webview_lib.runWindowPage(
@@ -357,7 +357,7 @@ fn onQuit(id: [*:0]const u8, req: [*:0]const u8, arg: ?*anyopaque) callconv(.c) 
 
 fn respond(shell: *Shell, id: [*:0]const u8, body: []const u8) void {
     const view = shell.view orelse return;
-    const body_z = shell.allocator.dupeZ(u8, body) catch return;
+    const body_z = shell.allocator.dupeSentinel(u8, body, 0) catch return;
     defer shell.allocator.free(body_z);
     webview_lib.respond(view, id, body_z.ptr);
 }

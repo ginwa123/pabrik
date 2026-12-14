@@ -1,6 +1,7 @@
 //! Shapes for the `@typeInfo(...).fields` lists removed in Zig 0.17.
 
 pub fn EnumField(comptime E: type) type {
+    _ = E;
     return struct {
         name: [:0]const u8,
         value: comptime_int,
@@ -15,6 +16,7 @@ pub fn enumFields(comptime E: type) [@typeInfo(E).@"enum".field_names.len]EnumFi
 }
 
 pub fn StructField(comptime T: type) type {
+    _ = T;
     return struct {
         name: [:0]const u8,
         type: type,

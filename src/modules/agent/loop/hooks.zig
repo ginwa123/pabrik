@@ -445,7 +445,7 @@ fn callLifecycleHook(
     try loadHookFile(allocator, logger, L, hook_file);
     if (!pushInitFn(L)) return .{};
 
-    const zevent = try allocator.dupeZ(u8, event);
+    const zevent = try allocator.dupeSentinel(u8, event, 0);
     defer allocator.free(zevent);
     _ = lua.lua_pushstring(L, zevent);
     try pushEventTable(L, allocator, fields);
@@ -459,7 +459,7 @@ fn callLifecycleHook(
 
 /// `luaL_loadfilex` + `pcall` the chunk so its globals (incl.
 fn loadHookFile(allocator: std.mem.Allocator, logger: *Logger, L: ?*lua.LuaState, hook_file: []const u8) !void {
-    const zpath = try allocator.dupeZ(u8, hook_file);
+    const zpath = try allocator.dupeSentinel(u8, hook_file, 0);
     defer allocator.free(zpath);
     if (lua.luaL_loadfilex(L, zpath, null) != lua.LUA_OK) {
         logLuaError(logger, L, hook_file, "load");
@@ -512,11 +512,11 @@ fn pushDataTable(
 fn pushEventTable(L: ?*lua.LuaState, allocator: std.mem.Allocator, fields: []const Field) !void {
     lua.lua_createtable(L, 0, @intCast(fields.len));
     for (fields) |f| {
-        const zkey = try allocator.dupeZ(u8, f.key);
+        const zkey = try allocator.dupeSentinel(u8, f.key, 0);
         defer allocator.free(zkey);
         switch (f.value) {
             .string => |s| {
-                const z = try allocator.dupeZ(u8, s);
+                const z = try allocator.dupeSentinel(u8, s, 0);
                 defer allocator.free(z);
                 _ = lua.lua_pushstring(L, z);
             },

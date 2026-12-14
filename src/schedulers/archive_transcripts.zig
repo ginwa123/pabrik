@@ -257,7 +257,7 @@ const FilePair = struct {
         const dir_len = try tmp.dir.realPath(testing.io, &dir_buf);
         const joined = try std.fs.path.join(alloc, &.{ dir_buf[0..dir_len], "agent.db" });
         defer alloc.free(joined);
-        const path = try alloc.dupeZ(u8, joined);
+        const path = try alloc.dupeSentinel(u8, joined, 0);
         defer alloc.free(path);
 
         if (pabrikcore.dialect.is_postgres) return error.SkipZigTest;
@@ -336,7 +336,7 @@ const FilePair = struct {
     /// Re-open the archive on its own to prove the rows are IN that file, not merely attached to this connection.
     fn rowsInArchiveFile(self: *FilePair, session_id: []const u8) !i64 {
         self.db.exec(self.allocator, "DETACH DATABASE archive", &.{}) catch {};
-        const path = try self.allocator.dupeZ(u8, self.archive_path);
+        const path = try self.allocator.dupeSentinel(u8, self.archive_path, 0);
         defer self.allocator.free(path);
 
         var archive: database.Db = .{};

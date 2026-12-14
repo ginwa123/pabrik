@@ -78,7 +78,7 @@ fn checkAndUpdateProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
     var db: database.Db = .{};
 
     // Convert db_path to null-terminated string
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
 
     try db.init(io, db_path_z);
@@ -145,7 +145,7 @@ fn checkAndUpdateProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
 pub fn getProcessStatus(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8, session_id: []const u8, pid: i32) !?[]const u8 {
     var db: database.Db = .{};
 
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
 
     try db.init(io, db_path_z);
@@ -169,7 +169,7 @@ pub fn getProcessStatus(allocator: std.mem.Allocator, io: std.Io, db_path: []con
 pub fn getSessionProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8, session_id: []const u8) !std.ArrayList(ProcessRecord) {
     var db: database.Db = .{};
 
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
 
     try db.init(io, db_path_z);
@@ -229,7 +229,7 @@ pub const ProcessRecord = struct {
 pub fn cleanupOldProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8, older_than_seconds: i64) !usize {
     var db: database.Db = .{};
 
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
 
     try db.init(io, db_path_z);

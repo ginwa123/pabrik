@@ -615,7 +615,7 @@ test "after sealing, the plaintext is gone from the database FILE" {
     const dir_len = try tmp.dir.realPath(io, &path_buf);
     const db_path = try std.fs.path.join(alloc, &.{ path_buf[0..dir_len], "sealed.db" });
     defer alloc.free(db_path);
-    const db_path_z = try alloc.dupeZ(u8, db_path);
+    const db_path_z = try alloc.dupeSentinel(u8, db_path, 0);
     defer alloc.free(db_path_z);
 
     var db: database.Db = .{};

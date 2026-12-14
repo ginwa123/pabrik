@@ -196,12 +196,12 @@ pub fn main(init: std.process.Init) !void {
                 try allocator.dupe(u8, given)
             else
                 try defaultDbPath(allocator, io, init.environ_map);
-            sqlite_path = try allocator.dupeZ(u8, sqlite_plain.?);
+            sqlite_path = try allocator.dupeSentinel(u8, sqlite_plain.?, 0);
             place = sqlite_plain.?;
         },
         .postgres => {
             const given = options.conninfo orelse init.environ_map.get(db_target.env_conninfo) orelse "";
-            conninfo = try allocator.dupeZ(u8, given);
+            conninfo = try allocator.dupeSentinel(u8, given, 0);
             if (given.len != 0) place = "the conninfo given";
         },
     }

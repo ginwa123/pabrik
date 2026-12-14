@@ -220,7 +220,7 @@ pub fn resolve(
                 .backend = .sqlite,
                 .origin = origin,
                 .allocator = allocator,
-                .sqlite_path = try allocator.dupeZ(u8, path.value),
+                .sqlite_path = try allocator.dupeSentinel(u8, path.value, 0),
             };
         },
         .postgres => {
@@ -232,7 +232,7 @@ pub fn resolve(
                 .backend = .postgres,
                 .origin = origin,
                 .allocator = allocator,
-                .conninfo = try allocator.dupeZ(u8, value),
+                .conninfo = try allocator.dupeSentinel(u8, value, 0),
             };
         },
     }

@@ -9,7 +9,7 @@
     // unpacks vendored sources under `src/`, where the linter walks.
     .dependencies = .{
         .databases = .{
-            .path = "../../../zig-pkg/databases-0.0.0-vy-BCNyYBgAr0Z08ttKRFycgK5rKe7Ex_Fb6ZgtnYL8e",
+            .path = "../../../zig-pkg/databases-0.0.0-vy-BCPDnBQBx9SeD4EWU-wE_ks6ROCDy1Pb7zB-uTAgL",
         },
         .kabelweb = .{
             .path = "../../../zig-pkg/kabelweb-0.0.0-vhZamxSvjwDGBGi9V5uqLDKTmYmJc-zjIvtBtKQhe452",
