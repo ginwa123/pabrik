@@ -706,9 +706,9 @@ test "EventBus.subscribe takes (self, T, id, callback) — verify via @typeInfo"
     const info = @typeInfo(T).@"fn";
     try std.testing.expectEqual(@as(usize, 4), info.param_types.len);
     // params: self: *Self, comptime T: type, id: []const u8, callback: *const fn (T) void Type names are non-canonicalized module-wide strings; assert only the …
-    try std.testing.expect(std.mem.endsWith(u8, @typeName(info.param_types[0]), ".EventBus"));
-    try std.testing.expectEqualStrings("type", @typeName(info.param_types[1]));
-    try std.testing.expectEqualStrings("[]const u8", @typeName(info.param_types[2]));
+    try std.testing.expect(std.mem.endsWith(u8, @typeName(info.param_types[0].?), ".EventBus"));
+    try std.testing.expectEqualStrings("type", @typeName(info.param_types[1].?));
+    try std.testing.expectEqualStrings("[]const u8", @typeName(info.param_types[2].?));
 }
 
 test "EventBus.emit takes (self, T, id, data) and returns void" {

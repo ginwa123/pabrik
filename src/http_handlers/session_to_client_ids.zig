@@ -58,7 +58,7 @@ fn useCase(
         const session_id = entry.key_ptr.*;
         const client_list = entry.value_ptr.*;
 
-        var client_id_hexes = std.ArrayList([]const u8){ .items = &.{}, .capacity = 0 };
+        var client_id_hexes = std.ArrayList([]const u8).empty;
         errdefer client_id_hexes.deinit(allocator);
 
         for (client_list.items) |client_id| {
