@@ -1,5 +1,6 @@
-const std = @import("std");
 //! Shapes for the `@typeInfo(...).fields` lists removed in Zig 0.17.
+
+const std = @import("std");
 
 pub fn EnumField(comptime E: type) type {
     _ = E;
