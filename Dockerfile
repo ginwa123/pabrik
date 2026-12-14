@@ -48,7 +48,7 @@ RUN corepack enable \
 
 FROM ubuntu:${UBUNTU_VERSION} AS build
 
-ARG ZIG_VERSION=0.16.0
+ARG ZIG_VERSION=0.17.1
 ARG OPTIMIZE=ReleaseFast
 ARG SAAS=0
 
