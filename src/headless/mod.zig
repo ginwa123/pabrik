@@ -15,6 +15,7 @@ pub const group = @import("group.zig");
 pub const memories = @import("memories.zig");
 pub const workspace_items = @import("workspace_items.zig");
 pub const mcp_oauth = @import("mcp_oauth.zig");
+pub const oidc = @import("oidc.zig");
 pub const compaction = @import("compaction.zig");
 pub const agents = @import("agents.zig");
 
@@ -41,6 +42,8 @@ pub const Command = union(enum) {
     workspace_items: args.WorkspaceItemsArgs,
     /// Authorize a remote MCP server over OAuth 2.1.
     mcp_oauth: args.McpOAuthArgs,
+    /// Inspect an OIDC provider (discovery, authorize URL) with no server.
+    oidc: args.OidcArgs,
     /// Register an MCP server through the agent tool's own path.
     mcp_add: args.McpAddArgs,
     /// Print the `tools/list` schema the model is shown, for one MCP server or all of them.
@@ -71,6 +74,7 @@ pub fn parseCommand(argv: []const []const u8) args.ParseError!Command {
         .memories => |a| .{ .memories = a },
         .workspace_items => |a| .{ .workspace_items = a },
         .mcp_oauth => |a| .{ .mcp_oauth = a },
+        .oidc => |a| .{ .oidc = a },
         .mcp_add => |a| .{ .mcp_add = a },
         .mcp_tools => |a| .{ .mcp_tools = a },
         .mcp_call => |a| .{ .mcp_call = a },

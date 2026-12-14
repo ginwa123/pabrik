@@ -68,6 +68,10 @@ pub const metricsSummaryHandler = @import("metrics_summary_get.zig").metricsSumm
 pub const authLoginHandler = @import("auth_login.zig").authLoginHandler;
 pub const authLogoutHandler = @import("auth_session.zig").authLogoutHandler;
 pub const authMeHandler = @import("auth_session.zig").authMeHandler;
+// Casdoor/OIDC SSO (`--auth-oidc-*`).
+pub const authOidcStatusHandler = @import("auth_oidc.zig").authOidcStatusHandler;
+pub const authOidcLoginHandler = @import("auth_oidc.zig").authOidcLoginHandler;
+pub const authOidcCallbackHandler = @import("auth_oidc.zig").authOidcCallbackHandler;
 // `POST /api/auth/password` — the signed-in user rotates their own password.
 pub const authChangePasswordHandler = @import("auth_password.zig").authChangePasswordHandler;
 pub const authMiddleware = @import("auth_middleware.zig").authMiddleware;

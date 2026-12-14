@@ -101,11 +101,92 @@ pub const flags = [_]Flag{
         .help = "Generate/reuse a self-signed pair in the app data dir",
     },
     .{
+        .long = "host",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"host"},
+        .value_name = "ADDR",
+        .help = "Address to bind (default: 127.0.0.1; use 0.0.0.0 in a container)",
+    },
+    .{
         .long = "auth",
         .scopes = &.{ .global, .service },
         .verbs = &.{ "start", "restart" },
         .fields = &.{"auth_enabled"},
         .help = "Require login (session cookie + middleware)",
+    },
+    .{
+        .long = "auth-oidc-issuer",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_issuer"},
+        .value_name = "URL",
+        .help = "OIDC issuer URL (e.g. https://casdoor.example.com); implies --auth",
+    },
+    .{
+        .long = "auth-oidc-client-id",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_client_id"},
+        .value_name = "ID",
+        .help = "OIDC client id",
+    },
+    .{
+        .long = "auth-oidc-client-secret",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_client_secret"},
+        .value_name = "SECRET",
+        .help = "OIDC client secret",
+    },
+    .{
+        .long = "auth-oidc-redirect-url",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_redirect_url"},
+        .value_name = "URL",
+        .help = "OIDC redirect URL (default: derived from the request)",
+    },
+    .{
+        .long = "auth-oidc-scopes",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_scopes"},
+        .value_name = "SCOPES",
+        .help = "OIDC scopes (default: openid profile email)",
+    },
+    .{
+        .long = "auth-oidc-authorization-url",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_authorization_url"},
+        .value_name = "URL",
+        .help = "Override the authorization endpoint (browser-facing)",
+    },
+    .{
+        .long = "auth-oidc-token-url",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_token_url"},
+        .value_name = "URL",
+        .help = "Override the token endpoint (server-to-server)",
+    },
+    .{
+        .long = "auth-oidc-userinfo-url",
+        .scopes = &.{.global},
+        .action = .store,
+        .kind = .text,
+        .fields = &.{"oidc_userinfo_url"},
+        .value_name = "URL",
+        .help = "Override the userinfo endpoint (server-to-server)",
     },
     .{
         .long = "saas",
@@ -417,7 +498,7 @@ pub fn usageLine(comptime f: Flag) []const u8 {
         left = left ++ " " ++ f.value_name;
     }
     comptime var pad: []const u8 = "";
-    if (left.len < 34) pad = " " ** (34 - left.len);
+    if (left.len < 40) pad = " " ** (40 - left.len);
     comptime var right: []const u8 = f.help;
     if (f.default_text.len > 0) right = right ++ " (default: " ++ f.default_text ++ ")";
     return left ++ pad ++ right ++ "\n";

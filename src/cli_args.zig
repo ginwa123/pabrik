@@ -6,6 +6,8 @@ const cli_flags = @import("cli/flags.zig");
 const cli_parse = @import("cli/parse.zig");
 
 pub const CliArgs = struct {
+    /// `--host`: interface to bind (default 127.0.0.1; a container sets 0.0.0.0).
+    host: ?[]const u8 = null,
     /// `--port`.
     port: ?u16 = null,
     /// `--static-dir`.
@@ -21,6 +23,19 @@ pub const CliArgs = struct {
     tls_selfsigned: bool = false,
     /// Opt-in auth (`--auth`): login enforcement (login page + session cookie + middleware).
     auth_enabled: bool = false,
+    /// OIDC single sign-on (`--auth-oidc-*`). Set together, they imply `--auth`.
+    oidc_issuer: ?[]const u8 = null,
+    oidc_client_id: ?[]const u8 = null,
+    oidc_client_secret: ?[]const u8 = null,
+    /// Optional override; otherwise the callback URL is derived from the request.
+    oidc_redirect_url: ?[]const u8 = null,
+    /// Space-separated scopes; defaults to `openid profile email`.
+    oidc_scopes: ?[]const u8 = null,
+    /// Endpoint overrides: an ingress-facing authorize URL plus in-cluster
+    /// token/userinfo URLs when the pod cannot reach the public origin.
+    oidc_authorization_url: ?[]const u8 = null,
+    oidc_token_url: ?[]const u8 = null,
+    oidc_userinfo_url: ?[]const u8 = null,
     /// `--saas`: every workspace runs in its own microVM (Linux + KVM only).
     saas: bool = false,
     /// `-h` / `--help` was seen.
@@ -105,9 +120,18 @@ const testing = std.testing;
 
 /// Free the allocator-owned slices a successful `parse` may have produced, so `testing.allocator`'s leak check is meaningful.
 fn freeParsed(allocator: std.mem.Allocator, args: CliArgs) void {
+    if (args.host) |v| allocator.free(v);
     if (args.static_dir) |v| allocator.free(v);
     if (args.tls_cert_path) |v| allocator.free(v);
     if (args.tls_key_path) |v| allocator.free(v);
+    if (args.oidc_issuer) |v| allocator.free(v);
+    if (args.oidc_client_id) |v| allocator.free(v);
+    if (args.oidc_client_secret) |v| allocator.free(v);
+    if (args.oidc_redirect_url) |v| allocator.free(v);
+    if (args.oidc_scopes) |v| allocator.free(v);
+    if (args.oidc_authorization_url) |v| allocator.free(v);
+    if (args.oidc_token_url) |v| allocator.free(v);
+    if (args.oidc_userinfo_url) |v| allocator.free(v);
 }
 
 /// `parse` succeeding, with its result bound to `out`.
@@ -136,6 +160,7 @@ test "parse: no arguments yields the documented defaults" {
     var args: CliArgs = .{};
     defer freeParsed(testing.allocator, args);
     try ok(&.{}, &args);
+    try testing.expectEqual(@as(?[]const u8, null), args.host);
     try testing.expectEqual(@as(?u16, null), args.port);
     try testing.expectEqual(@as(?[]const u8, null), args.static_dir);
     try testing.expectEqual(false, args.no_static_dir);
@@ -146,6 +171,37 @@ test "parse: no arguments yields the documented defaults" {
     try testing.expectEqual(false, args.auth_enabled);
     try testing.expectEqual(false, args.saas);
     try testing.expectEqual(false, args.help_requested);
+    try testing.expectEqual(@as(?[]const u8, null), args.oidc_issuer);
+    try testing.expectEqual(@as(?[]const u8, null), args.oidc_client_id);
+    try testing.expectEqual(@as(?[]const u8, null), args.oidc_client_secret);
+    try testing.expectEqual(@as(?[]const u8, null), args.oidc_redirect_url);
+    try testing.expectEqual(@as(?[]const u8, null), args.oidc_scopes);
+}
+
+test "parse: --host and the OIDC flags store their values" {
+    const argv = [_][]const u8{
+        "--host",                    "0.0.0.0",
+        "--auth-oidc-issuer",        "https://casdoor.example.com",
+        "--auth-oidc-client-id",     "pabrik",
+        "--auth-oidc-client-secret", "s3cret",
+        "--auth-oidc-redirect-url",  "https://pabrik.example.com/api/auth/oidc/callback",
+        "--auth-oidc-scopes",        "openid email",
+        "--auth-oidc-authorization-url", "https://casdoor.example.com/login/oauth/authorize",
+        "--auth-oidc-token-url",     "http://casdoor.casdoor.svc.cluster.local:8000/api/login/oauth/access_token",
+        "--auth-oidc-userinfo-url",  "http://casdoor.casdoor.svc.cluster.local:8000/api/userinfo",
+    };
+    var args: CliArgs = .{};
+    defer freeParsed(testing.allocator, args);
+    try ok(&argv, &args);
+    try testing.expectEqualStrings("0.0.0.0", args.host.?);
+    try testing.expectEqualStrings("https://casdoor.example.com", args.oidc_issuer.?);
+    try testing.expectEqualStrings("pabrik", args.oidc_client_id.?);
+    try testing.expectEqualStrings("s3cret", args.oidc_client_secret.?);
+    try testing.expectEqualStrings("https://pabrik.example.com/api/auth/oidc/callback", args.oidc_redirect_url.?);
+    try testing.expectEqualStrings("openid email", args.oidc_scopes.?);
+    try testing.expectEqualStrings("https://casdoor.example.com/login/oauth/authorize", args.oidc_authorization_url.?);
+    try testing.expectEqualStrings("http://casdoor.casdoor.svc.cluster.local:8000/api/login/oauth/access_token", args.oidc_token_url.?);
+    try testing.expectEqualStrings("http://casdoor.casdoor.svc.cluster.local:8000/api/userinfo", args.oidc_userinfo_url.?);
 }
 
 test "parse: --port, --static-dir and --auth are read in any order" {

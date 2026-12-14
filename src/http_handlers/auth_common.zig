@@ -9,6 +9,8 @@ const auth_core = @import("auth_core");
 pub const cookie_name = auth_core.cookie_name;
 pub const session_max_age_secs = auth_core.session_max_age_secs;
 pub const parseSessionToken = auth_core.parseSessionToken;
+pub const parseCookie = auth_core.parseCookie;
+pub const mintSession = auth_core.mintSession;
 pub const sha256Hex = auth_core.sha256Hex;
 pub const SessionLookup = auth_core.SessionLookup;
 pub const lookupSession = auth_core.lookupSession;
@@ -22,6 +24,11 @@ pub const clearCookieValue = auth_core.clearCookieValue;
 pub fn isAuthExempt(path: []const u8) bool {
     if (std.mem.eql(u8, path, "/api/auth/login")) return true;
     if (std.mem.eql(u8, path, "/api/auth/logout")) return true;
+    // SSO: the browser arrives without a session cookie, so these three are
+    // open by construction (the callback validates the signed state cookie).
+    if (std.mem.eql(u8, path, "/api/auth/oidc/login")) return true;
+    if (std.mem.eql(u8, path, "/api/auth/oidc/callback")) return true;
+    if (std.mem.eql(u8, path, "/api/auth/oidc/status")) return true;
     if (std.mem.eql(u8, path, "/health")) return true;
     if (std.mem.eql(u8, path, "/api/health")) return true;
     // A scraper holds no session.
@@ -192,6 +199,9 @@ pub fn requestWorkspaceConfig(
 test "isAuthExempt allows login/logout/health and the scrape target only" {
     try std.testing.expect(isAuthExempt("/api/auth/login"));
     try std.testing.expect(isAuthExempt("/api/auth/logout"));
+    try std.testing.expect(isAuthExempt("/api/auth/oidc/login"));
+    try std.testing.expect(isAuthExempt("/api/auth/oidc/callback"));
+    try std.testing.expect(isAuthExempt("/api/auth/oidc/status"));
     try std.testing.expect(isAuthExempt("/health"));
     try std.testing.expect(isAuthExempt("/api/health"));
     try std.testing.expect(isAuthExempt("/metrics"));

@@ -33,6 +33,19 @@ RUN set -eux; \
     rm /tmp/rustfs.zip; \
     /usr/local/bin/pabrik-fs --version
 
+# The web app the server serves at `/`. Built here (not with `-Dno-webapp-rebuild`)
+# so the image is usable in a browser; the dist lands in the build stage below.
+FROM node:22.14.0-bookworm-slim AS webapp
+
+ARG PNPM_VERSION=10.15.0
+
+WORKDIR /src
+COPY src/apps/desktop/ ./
+RUN corepack enable \
+ && corepack prepare pnpm@${PNPM_VERSION} --activate \
+ && pnpm install --frozen-lockfile --ignore-scripts \
+ && pnpm run build-only
+
 FROM ubuntu:${UBUNTU_VERSION} AS build
 
 ARG ZIG_VERSION=0.16.0
@@ -71,6 +84,9 @@ RUN set -eux; \
 
 WORKDIR /src
 COPY . .
+# Prebuilt web app: `-Dno-webapp-rebuild` skips the vite chain but still stages
+# an existing dist as zig-out/bin/html.
+COPY --from=webapp /src/dist src/apps/desktop/dist
 
 RUN set -eux; \
     if [ "${SAAS}" = "1" ]; then db_used=sqlite,postgres; else db_used=sqlite; fi; \
@@ -103,11 +119,20 @@ RUN set -eux; \
 COPY --from=build /usr/local/bin/pabrik /usr/local/bin/pabrik
 COPY --from=rustfs /usr/local/bin/pabrik-fs /usr/local/bin/pabrik-fs
 
+# Kubernetes runs the process as the non-root user named in the pod
+# securityContext (65532:65532); fsGroup makes the data volume writable, so the
+# SQLite file, config and secrets key under HOME can still be created.
 ENV HOME=/data
-RUN mkdir -p /data
+RUN groupadd --system --gid 65532 pabrik \
+ && useradd --system --uid 65532 --gid 65532 --home-dir /data --no-create-home pabrik \
+ && mkdir -p /data \
+ && chown 65532:65532 /data
+USER 65532:65532
 VOLUME ["/data"]
 
 EXPOSE 8081
+# A container must bind all interfaces for the Service and probes to reach it:
+#   pabrik --host 0.0.0.0
 ENTRYPOINT ["/usr/local/bin/pabrik"]
 
 FROM runtime AS saas

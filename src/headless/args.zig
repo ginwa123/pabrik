@@ -118,6 +118,25 @@ pub const McpOAuthArgs = struct {
     state: []const u8 = "",
 };
 
+/// The OIDC verbs: fetch provider metadata, or build the authorization URL a
+/// browser would be sent to. Both reuse the production `oidc` helpers.
+pub const OidcOp = enum {
+    discover,
+    authorize_url,
+};
+
+pub const OidcArgs = struct {
+    op: OidcOp,
+    issuer: []const u8 = "",
+    client_id: []const u8 = "",
+    redirect_uri: []const u8 = "",
+    scope: []const u8 = "openid profile email",
+    /// Opaque state; empty mints a random one.
+    state: []const u8 = "",
+    /// PKCE verifier; empty mints a random one.
+    verifier: []const u8 = "",
+};
+
 pub const MemoriesOp = enum {
     list,
     get,
@@ -309,6 +328,8 @@ pub const FailureKind = enum {
     workspace_items_requires_flag,
     compaction_requires_session,
     workspace_items_invalid_value,
+    oidc_unknown_op,
+    oidc_requires_flag,
 };
 
 pub const Failure = struct {
@@ -374,6 +395,10 @@ pub const HELP_TEXT = "pabrik headless — run the pabrik backend with no HTTP s
     "             [--instruction <text>] [--description <text>] [--cwd <dir>] [--enabled 0|1]\n" ++
     "      edit flags: --workspace <id> --item <id> [--name <n>] [--path <p>] [--schedule <cron>]\n" ++
     "             [--instruction <text>] [--description <text>] [--cwd <dir>] [--enabled 0|1]\n" ++
+    "  pabrik headless oidc <op> [flags]        Inspect an OIDC provider without a server\n" ++
+    "      ops: discover | authorize-url\n" ++
+    "      flags: --issuer <url> --client-id <id> --redirect-uri <uri> [--scope <s>]\n" ++
+    "             [--state <s>] [--verifier <pkce>]\n" ++
     "  pabrik headless mcp-oauth <op> [flags]    Authorize a remote MCP server over OAuth 2.1\n" ++
     "      ops: discover | authorize-url | exchange | status | refresh | logout\n" ++
     "      flags: --url <mcp-url> --workspace <id> --server <name> --redirect-uri <uri>\n" ++
@@ -412,6 +437,7 @@ pub const Outcome = union(enum) {
     memories: MemoriesArgs,
     workspace_items: WorkspaceItemsArgs,
     mcp_oauth: McpOAuthArgs,
+    oidc: OidcArgs,
     mcp_add: McpAddArgs,
     mcp_tools: McpToolsArgs,
     mcp_call: McpCallArgs,
@@ -446,6 +472,7 @@ pub fn parse(argv: []const []const u8) ParseError!Outcome {
     if (std.mem.eql(u8, verb, "memories")) return try parseMemories(rest);
     if (std.mem.eql(u8, verb, "workspace-items")) return try parseWorkspaceItems(rest);
     if (std.mem.eql(u8, verb, "mcp-oauth")) return try parseMcpOAuth(rest);
+    if (std.mem.eql(u8, verb, "oidc")) return try parseOidc(rest);
     if (std.mem.eql(u8, verb, "mcp-add")) return try parseMcpAdd(rest);
     if (std.mem.eql(u8, verb, "mcp-tools")) return try parseMcpTools(rest);
     if (std.mem.eql(u8, verb, "mcp-call")) return try parseMcpCall(rest);
@@ -578,6 +605,47 @@ fn parseCompaction(argv: []const []const u8) ParseError!Outcome {
 
     if (session_id.len == 0) return fail(.{ .kind = .compaction_requires_session });
     return .{ .compaction = .{ .session_id = session_id, .force = force } };
+}
+
+/// `oidc <discover|authorize-url> [--issuer URL] [--client-id ID] [--redirect-uri URI] ...`
+fn parseOidc(argv: []const []const u8) ParseError!Outcome {
+    if (argv.len == 0) return fail(.{ .kind = .unknown_subcommand, .value = "oidc" });
+    const op: OidcOp = blk: {
+        const word = argv[0];
+        if (std.mem.eql(u8, word, "discover")) break :blk .discover;
+        if (std.mem.eql(u8, word, "authorize-url")) break :blk .authorize_url;
+        return fail(.{ .kind = .oidc_unknown_op, .value = word });
+    };
+
+    var got = OidcArgs{ .op = op };
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const flag = argv[i];
+        const field: ?*[]const u8 = if (std.mem.eql(u8, flag, "--issuer"))
+            &got.issuer
+        else if (std.mem.eql(u8, flag, "--client-id"))
+            &got.client_id
+        else if (std.mem.eql(u8, flag, "--redirect-uri"))
+            &got.redirect_uri
+        else if (std.mem.eql(u8, flag, "--scope"))
+            &got.scope
+        else if (std.mem.eql(u8, flag, "--state"))
+            &got.state
+        else if (std.mem.eql(u8, flag, "--verifier"))
+            &got.verifier
+        else
+            return fail(.{ .kind = .unknown_subcommand, .value = flag });
+        i += 1;
+        if (i >= argv.len) return fail(.{ .kind = .missing_value, .value = flag });
+        field.?.* = argv[i];
+    }
+
+    if (got.issuer.len == 0) return fail(.{ .kind = .oidc_requires_flag, .value = "--issuer" });
+    if (op == .authorize_url) {
+        if (got.client_id.len == 0) return fail(.{ .kind = .oidc_requires_flag, .value = "--client-id" });
+        if (got.redirect_uri.len == 0) return fail(.{ .kind = .oidc_requires_flag, .value = "--redirect-uri" });
+    }
+    return .{ .oidc = got };
 }
 
 fn parseMcpOAuth(argv: []const []const u8) ParseError!Outcome {
@@ -1260,6 +1328,8 @@ pub fn reportFailure(f: Failure) void {
         .workspace_items_requires_flag => std.log.err("headless: workspace-items needs {s}", .{f.value}),
         .compaction_requires_session => std.log.err("headless: compaction requires a session id: pabrik headless compaction <id>", .{}),
         .workspace_items_invalid_value => std.log.err("headless: workspace-items got an invalid value for {s}", .{f.value}),
+        .oidc_unknown_op => std.log.err("headless: unknown oidc op '{s}'", .{f.value}),
+        .oidc_requires_flag => std.log.err("headless: oidc needs {s}", .{f.value}),
     }
 }
 
@@ -1841,6 +1911,34 @@ test "parse: workspace-items create names each missing flag" {
     try expectFailure(&.{ "workspace-items", "create", "--workspace", "ws_1", "--kind", "kanban" }, .workspace_items_requires_flag);
     try expectFailure(&.{ "workspace-items", "edit", "--item", "item_a" }, .workspace_items_requires_flag);
     try expectFailure(&.{ "workspace-items", "edit", "--workspace", "ws_1" }, .workspace_items_requires_flag);
+}
+
+test "parse oidc: discover and authorize-url carry their flags" {
+    const discover = switch (try parse(&.{ "oidc", "discover", "--issuer", "http://id" })) {
+        .oidc => |a| a,
+        else => return error.UnexpectedOutcome,
+    };
+    try testing.expectEqual(OidcOp.discover, discover.op);
+    try testing.expectEqualStrings("http://id", discover.issuer);
+
+    const authorize = switch (try parse(&.{
+        "oidc",        "authorize-url", "--issuer",       "http://id",
+        "--client-id", "pabrik",        "--redirect-uri", "http://app/cb",
+        "--state",     "s1",            "--verifier",     "v1",
+    })) {
+        .oidc => |a| a,
+        else => return error.UnexpectedOutcome,
+    };
+    try testing.expectEqual(OidcOp.authorize_url, authorize.op);
+    try testing.expectEqualStrings("pabrik", authorize.client_id);
+    try testing.expectEqualStrings("http://app/cb", authorize.redirect_uri);
+    try testing.expectEqualStrings("s1", authorize.state);
+    try testing.expectEqualStrings("v1", authorize.verifier);
+
+    try expectFailure(&.{ "oidc", "discover" }, .oidc_requires_flag);
+    try expectFailure(&.{ "oidc", "authorize-url", "--issuer", "http://id" }, .oidc_requires_flag);
+    try expectFailure(&.{ "oidc", "authorize-url", "--issuer", "http://id", "--client-id", "p" }, .oidc_requires_flag);
+    try expectFailure(&.{ "oidc", "nope" }, .oidc_unknown_op);
 }
 
 test "parse: workspace-items rejects an --enabled that is neither 0 nor 1" {

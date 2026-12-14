@@ -49,7 +49,8 @@ pub fn authLoginHandler(
     }
 
     // Look up active user by email.
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT id, email, COALESCE(CAST(name AS TEXT), ''), password_hash, role FROM users WHERE email = ? AND is_active = 1",
         &[_][]const u8{email},
     ) catch {
@@ -92,21 +93,7 @@ pub fn authLoginHandler(
     }
 
     // Mint opaque token: 32 random bytes -> 64 hex chars.
-    var rand: [32]u8 = undefined;
-    io.random(&rand);
-    var raw_token: [64]u8 = undefined;
-    const hex = "0123456789abcdef";
-    for (rand, 0..) |b, i| {
-        raw_token[i * 2] = hex[b >> 4];
-        raw_token[i * 2 + 1] = hex[b & 0x0f];
-    }
-    var hash_hex: [64]u8 = undefined;
-    auth_common.sha256Hex(raw_token[0..], &hash_hex);
-
-    db.exec(allocator,
-        "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))",
-        &[_][]const u8{ hash_hex[0..], user_id },
-    ) catch {
+    const raw_token = auth_common.mintSession(allocator, io, db, user_id) catch {
         return res.jsonResponse(.{
             .status_code = 500,
             .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "SessionCreateFailed" }),

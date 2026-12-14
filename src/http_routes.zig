@@ -68,6 +68,10 @@ fn registerAuthRoutes(instrumented: *Group, authed: *Group) !void {
     try instrumented.post("/api/auth/login", ai_mod.http_handlers.authLoginHandler);
     try instrumented.post("/api/auth/logout", ai_mod.http_handlers.authLogoutHandler);
     try instrumented.get("/api/auth/me", ai_mod.http_handlers.authMeHandler);
+    // OIDC SSO: the browser has no session yet, so these run before the middleware.
+    try instrumented.get("/api/auth/oidc/status", ai_mod.http_handlers.authOidcStatusHandler);
+    try instrumented.get("/api/auth/oidc/login", ai_mod.http_handlers.authOidcLoginHandler);
+    try instrumented.get("/api/auth/oidc/callback", ai_mod.http_handlers.authOidcCallbackHandler);
     // On `authed`: a password change needs the session it is rotating, so the middleware rejects an expired cookie before the handler re-checks it.
     try authed.post("/api/auth/password", ai_mod.http_handlers.authChangePasswordHandler);
 }
@@ -777,6 +781,9 @@ test "route table: every /api route except the open ones carries authMiddleware"
         "/api/auth/login",
         "/api/auth/logout",
         "/api/auth/me",
+        "/api/auth/oidc/status",
+        "/api/auth/oidc/login",
+        "/api/auth/oidc/callback",
         "/api/events",
         "/api/terminal/ws",
     };

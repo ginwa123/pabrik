@@ -46,6 +46,10 @@
       <button type="submit" class="primary-btn" :disabled="busy || !canSubmit">
         {{ busy ? 'Signing in…' : 'Sign in' }}
       </button>
+      <div v-if="oidcEnabled" class="sso">
+        <span class="sso-divider">or</span>
+        <a class="sso-btn" :href="oidcHref">Sign in with Casdoor</a>
+      </div>
     </form>
   </div>
 </template>
@@ -65,9 +69,11 @@ const error = ref('')
 const busy = ref(false)
 const authDisabled = ref(false)
 const showPassword = ref(false)
+const oidcEnabled = ref(false)
 const emailInput = ref<HTMLInputElement | null>(null)
 
 const canSubmit = computed(() => email.value.trim().length > 0 && password.value.length > 0)
+const oidcHref = computed(() => `/api/auth/oidc/login?next=${encodeURIComponent(redirectTarget())}`)
 
 function redirectTarget(): string {
   const r = route.query.redirect
@@ -89,6 +95,13 @@ function kickSseAfterLogin(): void {
 onMounted(async () => {
   // The only field on the page: a sign-in should never need a click before the first keystroke.
   emailInput.value?.focus()
+  // SSO is optional: the server answers { enabled: false } when --auth-oidc-* is not configured.
+  fetch('/api/auth/oidc/status', { credentials: 'same-origin' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      oidcEnabled.value = d?.enabled === true
+    })
+    .catch(() => {})
   // Already logged in?
   try {
     const { data } = await getAuthMeCached()
@@ -261,5 +274,33 @@ async function onSubmit() {
   background: var(--color-bg-p1);
   color: var(--semantic-text-dim);
   cursor: not-allowed;
+}
+.sso {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sso-divider {
+  text-align: center;
+  font-size: var(--text-dense);
+  color: var(--semantic-text-dim);
+}
+.sso-btn {
+  display: block;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  color: var(--semantic-text);
+  text-align: center;
+  text-decoration: none;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.sso-btn:hover {
+  background: var(--semantic-active-bg);
+}
+.sso-btn:focus-visible {
+  outline: 2px solid var(--semantic-link);
+  outline-offset: 2px;
 }
 </style>

@@ -201,6 +201,7 @@ fn valueOf(
 const testing = std.testing;
 
 const GlobalProbe = struct {
+    host: ?[]const u8 = null,
     port: ?u16 = null,
     static_dir: ?[]const u8 = null,
     no_static_dir: bool = false,
@@ -209,6 +210,14 @@ const GlobalProbe = struct {
     tls_key_path: ?[]const u8 = null,
     tls_selfsigned: bool = false,
     auth_enabled: bool = false,
+    oidc_issuer: ?[]const u8 = null,
+    oidc_client_id: ?[]const u8 = null,
+    oidc_client_secret: ?[]const u8 = null,
+    oidc_redirect_url: ?[]const u8 = null,
+    oidc_scopes: ?[]const u8 = null,
+    oidc_authorization_url: ?[]const u8 = null,
+    oidc_token_url: ?[]const u8 = null,
+    oidc_userinfo_url: ?[]const u8 = null,
     saas: bool = false,
     help_requested: bool = false,
 };
@@ -224,9 +233,18 @@ const ServiceProbe = struct {
 const global_opts: Options = .{ .scope = .global, .reject_unknown = false, .dupe_text = true };
 
 fn freeGlobal(args: GlobalProbe) void {
+    if (args.host) |v| testing.allocator.free(v);
     if (args.static_dir) |v| testing.allocator.free(v);
     if (args.tls_cert_path) |v| testing.allocator.free(v);
     if (args.tls_key_path) |v| testing.allocator.free(v);
+    if (args.oidc_issuer) |v| testing.allocator.free(v);
+    if (args.oidc_client_id) |v| testing.allocator.free(v);
+    if (args.oidc_client_secret) |v| testing.allocator.free(v);
+    if (args.oidc_redirect_url) |v| testing.allocator.free(v);
+    if (args.oidc_scopes) |v| testing.allocator.free(v);
+    if (args.oidc_authorization_url) |v| testing.allocator.free(v);
+    if (args.oidc_token_url) |v| testing.allocator.free(v);
+    if (args.oidc_userinfo_url) |v| testing.allocator.free(v);
 }
 
 fn parseGlobal(argv: []const []const u8, out: *GlobalProbe) !void {
