@@ -88,9 +88,10 @@ COPY . .
 # an existing dist as zig-out/bin/html.
 COPY --from=webapp /src/dist src/apps/desktop/dist
 
+# Both backends are always compiled in: the Kubernetes deployment runs the
+# Postgres backend without `--saas` (which is only about microVM isolation).
 RUN set -eux; \
-    if [ "${SAAS}" = "1" ]; then db_used=sqlite,postgres; else db_used=sqlite; fi; \
-    zig build install:linux:system -Doptimize="${OPTIMIZE}" -Dno-webapp-rebuild -Ddb_used="${db_used}"
+    zig build install:linux:system -Doptimize="${OPTIMIZE}" -Dno-webapp-rebuild -Ddb_used=sqlite,postgres
 
 FROM ubuntu:${UBUNTU_VERSION} AS runtime
 
@@ -109,12 +110,11 @@ RUN apt-get update \
       ripgrep \
  && rm -rf /var/lib/apt/lists/*
 
+# libpq is a runtime dependency of the always-compiled Postgres backend.
 RUN set -eux; \
-    if [ "${SAAS}" = "1" ]; then \
-      apt-get update; \
-      apt-get install -y --no-install-recommends libpq5; \
-      rm -rf /var/lib/apt/lists/*; \
-    fi
+    apt-get update; \
+    apt-get install -y --no-install-recommends libpq5; \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /usr/local/bin/pabrik /usr/local/bin/pabrik
 COPY --from=rustfs /usr/local/bin/pabrik-fs /usr/local/bin/pabrik-fs
