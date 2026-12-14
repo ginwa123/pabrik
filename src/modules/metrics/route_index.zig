@@ -19,7 +19,7 @@ fn slotFor(method: []const u8) ?usize {
 const Node = struct {
     literals: std.StringHashMapUnmanaged(u32) = .empty,
     param: ?u32 = null,
-    templates: [method_slots.len]?[]const u8 = [_]?[]const u8{null} ** method_slots.len,
+    templates: [method_slots.len]?[]const u8 = @splat(null),
 };
 
 pub const RouteIndex = struct {

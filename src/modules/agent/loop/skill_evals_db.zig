@@ -1,6 +1,7 @@
 //! Persistence for Skill Evals — Migration 095's usage ledger (and the home for the eval-table repository that follows).
 
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 const testing = std.testing;
 const pabrikcore = @import("pabrikcore");
 const test_db = pabrikcore.test_db;
@@ -516,7 +517,7 @@ pub const Verdict = enum {
     /// Parse a verdict as an LLM wrote it.
     pub fn fromString(raw: []const u8) ?Verdict {
         const s = std.mem.trim(u8, raw, &std.ascii.whitespace);
-        inline for (@typeInfo(Verdict).@"enum".fields) |f| {
+        inline for (compat.enumFields(Verdict)) |f| {
             if (std.ascii.eqlIgnoreCase(s, f.name)) return @enumFromInt(f.value);
         }
         return null;

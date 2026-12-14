@@ -1,6 +1,7 @@
 //! Matching + rendering for the `search` action of `document_markdown`.
 
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const testing = std.testing;
 const progressive_regex = @import("progressive_regex.zig");
 const documents_store = @import("documents_store.zig");
@@ -543,7 +544,7 @@ test "matchQuery: no matches is an empty list, never an error" {
 test "matchQuery: a query longer than the body never matches and never reads past the end" {
     const alloc = testing.allocator;
     // Longer than every test body, so the substring scan must bail on the length check rather than walk off the end of a slice.
-    const long_needle = "a" ** 1000;
+    const long_needle = &repeat.str("a", 1000);
     const res = try matchQuery(alloc, &test_rows, long_needle, .{ .literal = true });
     defer alloc.free(res.hits);
     try testing.expectEqual(@as(usize, 0), res.hits.len);
@@ -575,7 +576,7 @@ test "excerptOf: a short body comes back whole with no ellipsis" {
 
 test "excerptOf: a long body is windowed and marked on the cut side" {
     const alloc = testing.allocator;
-    const body = "x" ** 1000 ++ "NEEDLE" ++ "y" ** 1000;
+    const body = repeat.str("x", 1000) ++ "NEEDLE" ++ repeat.str("y", 1000);
     const anchor = 1000 + 2;
     const out = try excerptOf(alloc, body, anchor);
     defer alloc.free(out);
@@ -589,7 +590,7 @@ test "excerptOf: a long body is windowed and marked on the cut side" {
 
 test "excerptOf: an anchor in the first third does not invent a leading ellipsis" {
     const alloc = testing.allocator;
-    const body = "NEEDLE" ++ "y" ** 1000;
+    const body = "NEEDLE" ++ repeat.str("y", 1000);
     const out = try excerptOf(alloc, body, 0);
     defer alloc.free(out);
     try testing.expect(!std.mem.startsWith(u8, out, "…"));

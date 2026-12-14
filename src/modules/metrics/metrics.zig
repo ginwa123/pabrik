@@ -57,7 +57,7 @@ const StatusCounts = std.array_hash_map.Custom(u16, u64, StatusContext, false);
 const Series = struct {
     method: []const u8,
     route: []const u8,
-    bucket_counts: [buckets.len]u64 = [_]u64{0} ** buckets.len,
+    bucket_counts: [buckets.len]u64 = @splat(0),
     sum_ns: u64 = 0,
     max_ns: u64 = 0,
     count: u64 = 0,

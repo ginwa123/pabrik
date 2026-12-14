@@ -1550,7 +1550,7 @@ fn mcpTestStdio(
 
     // Cold-start race retry: CI (macOS, Linux, Windows) sees intermittent `UnexpectedEof` because `process.spawn` returns BEFORE the child (sh wrapper → exec node → …
     var attempts_codes: [20 * 8]u8 = undefined;
-    var stderrs_buf: [20][]const u8 = .{""} ** 20;
+    var stderrs_buf: [20][]const u8 = @splat("");
     var attempts_used: usize = 0;
 
     // `recordAttempt` appends the attempt's outcome to the diagnostic buffers.
@@ -2171,7 +2171,7 @@ test "formatAttemptsDetail: sanitizes C0 control chars from stderr (JSON-safe)" 
     const dirty_stderr = "\x1b[31mfatal\x1b[0m: \nmcp.connect failed\n\x00\x07";
     var stderrs = [_][]const u8{dirty_stderr};
     // Mirror production code: codes buffer is 8 bytes per attempt, padded with SPACE (0x20) after the short code.
-    var codes = [_]u8{' '} ** (1 * 8);
+    var codes: [8]u8 = @splat(' ');
     @memcpy(codes[0..3], "EOF");
 
     const detail = try formatAttemptsDetail(

@@ -1,6 +1,7 @@
 //! Storage layer for workspace-scoped markdown documents.
 
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const sqlite = @import("pabrikcore").sqlite;
 const database = @import("pabrikcore").database;
 const helpers = @import("helpers");
@@ -1429,7 +1430,7 @@ test "previewOf: a short body comes back whole" {
 }
 
 test "previewOf: a long body is cut at the cap" {
-    const body = "x" ** (PREVIEW_MAX_BYTES + 100);
+    const body = &repeat.str("x", (PREVIEW_MAX_BYTES + 100));
     const preview = previewOf(body);
     try testing.expectEqual(PREVIEW_MAX_BYTES, preview.len);
 }

@@ -1,5 +1,6 @@
 // RETIRED: `bash` is no longer a tool name.
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const command = @import("command.zig");
 const schemas = @import("schemas.zig");
 
@@ -107,7 +108,7 @@ test "bash_tool: many long lines (head -n 30) byte-truncated to max_output" {
     const fd_count_before = try countOpenFds();
 
     // Reproduce the user's pattern: 30 lines × ~200 bytes = ~6 KB output.
-    const long_line = "xxxxxxxxxx" ** 20;
+    const long_line = &repeat.str("xxxxxxxxxx", 20);
     const result = try execute_bash(allocator, io, .{
         .command = "yes '" ++ long_line ++ "' | head -n 30",
         .cwd = "/tmp",
@@ -168,7 +169,7 @@ test "bash_tool: default max_output is the safety cap, not 1 MiB" {
         const fd_count_before = try countOpenFds();
 
         // 80 KiB per line × 30 lines = ~2.4 MiB raw. head -n 30 caps the LINE count, not the BYTE count.
-        const long_line = "A" ** (80 * 1024);
+        const long_line = &repeat.str("A", (80 * 1024));
         const result = try execute_bash(allocator, io, .{
             .command = "yes '" ++ long_line ++ "' | head -n 30",
             .cwd = "/tmp",

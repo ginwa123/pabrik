@@ -7,6 +7,9 @@ const sqlite = @import("pabrikcore").sqlite;
 const database = @import("pabrikcore").database;
 const runtime_mode = @import("../../../runtime_mode.zig");
 
+extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
+extern "c" fn unsetenv(name: [*:0]const u8) c_int;
+
 /// What a refusal says when a workspace has no VM to run in.
 pub const not_vm_message = "this workspace is not a VM workspace: it has no microVM to run in";
 
@@ -170,16 +173,13 @@ test "with no switch the process mode decides" {
 
 test "the process-wide switch pins MCP to the host in saas mode" {
     if (comptime builtin.os.tag == .windows) return;
-    const c = @cImport({
-        @cInclude("stdlib.h");
-    });
-    _ = c.setenv(mcp_guest_env_z, "0", 1);
-    defer _ = c.unsetenv(mcp_guest_env_z);
+    _ = setenv(mcp_guest_env_z, "0", 1);
+    defer _ = unsetenv(mcp_guest_env_z);
 
     runtime_mode.setCurrent(.saas);
     defer runtime_mode.setCurrent(.local);
     try testing.expectEqual(McpPlacement.host, mcpPlacementForProcess());
 
-    _ = c.unsetenv(mcp_guest_env_z);
+    _ = unsetenv(mcp_guest_env_z);
     try testing.expectEqual(McpPlacement.guest, mcpPlacementForProcess());
 }

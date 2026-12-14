@@ -1,6 +1,7 @@
 //! The skill list a task asks its agent to use (Migration 112).
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 const pabrikcore = @import("pabrikcore");
 const skills_store = pabrikcore.skills_store;
 
@@ -165,7 +166,7 @@ test "normalize: a name holding a control character is rejected" {
 
 test "normalize: a name past the byte bound is rejected" {
     const alloc = testing.allocator;
-    const long = "a" ** (skills_store.MAX_NAME_BYTES + 1);
+    const long = &repeat.str("a", (skills_store.MAX_NAME_BYTES + 1));
     try testing.expectError(error.SkillNameTooLong, normalize(alloc, &[_][]const u8{long}, null));
 }
 

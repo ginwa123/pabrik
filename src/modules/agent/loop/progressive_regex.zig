@@ -369,7 +369,7 @@ const Parser = struct {
             negated = true;
             self.pos += 1;
         }
-        var set = [_]bool{false} ** 256;
+        var set: [256]bool = @splat(false);
         var first = true;
         while (true) {
             const c = self.peek() orelse return error.InvalidPattern; // unterminated
@@ -448,13 +448,13 @@ const Parser = struct {
 };
 
 const digitSet = blk: {
-    var s = [_]bool{false} ** 256;
+    var s: [256]bool = @splat(false);
     for ('0'..'9' + 1) |c| s[c] = true;
     break :blk s;
 };
 
 const wordSet = blk: {
-    var s = [_]bool{false} ** 256;
+    var s: [256]bool = @splat(false);
     for ('a'..'z' + 1) |c| s[c] = true;
     for ('A'..'Z' + 1) |c| s[c] = true;
     for ('0'..'9' + 1) |c| s[c] = true;
@@ -463,7 +463,7 @@ const wordSet = blk: {
 };
 
 const spaceSet = blk: {
-    var s = [_]bool{false} ** 256;
+    var s: [256]bool = @splat(false);
     for ([_]u8{ ' ', '\t', '\n', '\r', 0x0b, 0x0c }) |c| s[c] = true;
     break :blk s;
 };

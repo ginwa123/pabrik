@@ -1,4 +1,5 @@
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 const http_response = @import("http_response.zig");
 const pabrik_core = @import("pabrikcore");
 const gserverz = pabrik_core.gserverz;
@@ -990,7 +991,7 @@ test "runGhPrView: >64 KiB of gh stderr does NOT deadlock (crash-class regressio
 
     // 1024 x 1 KiB of stderr: far past one pipe buffer, so the drain has to keep reading while the child keeps writing or it deadlocks.
     const gh = try fx.writeProgram("gh", .{
-        .stderr = "E" ** 1024,
+        .stderr = &repeat.str("E", 1024),
         .repeat_stderr = 1024,
         .exit_code = 1,
     });

@@ -1,4 +1,5 @@
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const schemas = @import("schemas.zig");
 const path_validate = @import("helpers").path_validate;
 const invalidPathReason = path_validate.invalidPathReason;
@@ -1221,7 +1222,7 @@ test "lfToCrlf - content with special chars and LF" {
 
 test "lfToCrlf - single newline byte in long content" {
     // Verify the duped branch (no \n) returns the original content character-for-character, not a re-encoded copy.
-    const input = "x" ** 100;
+    const input = &repeat.str("x", 100);
     const out = try lfToCrlf(std.testing.allocator, input);
     defer std.testing.allocator.free(out);
     try std.testing.expect(out.len == 100);

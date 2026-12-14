@@ -712,7 +712,7 @@ test "forOwnerAndWorkspace: the workspace's own active_profile and profiles win"
 
 const secrets_at_rest = @import("secrets_at_rest.zig");
 
-const test_key = [_]u8{7} ** secrets_at_rest.KEY_LEN;
+const test_key: [secrets_at_rest.KEY_LEN]u8 = @splat(7);
 
 fn placeholder(allocator: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(allocator, "{s}{s}{s}{s}", .{ "{", "{SECRETS:", name, "}" ++ "}" });

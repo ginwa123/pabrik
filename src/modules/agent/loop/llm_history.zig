@@ -1,5 +1,6 @@
 const model_catalog = @import("model_catalog.zig");
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 /// The tail of the upsert of a session skill row (see `dialect.upsert_verb`).
 const UPSERT_SESSION_SKILL_TAIL: []const u8 = if (dialect.is_postgres)
     " ON CONFLICT (session_id, skill_name) DO UPDATE SET " ++
@@ -77,7 +78,7 @@ pub const SessionInfo = struct {
 /// Sort specification for session list
 pub const SessionSortField = enum { created_at, session_name, agent, updated_at };
 pub fn enumFromString(comptime T: type, s: []const u8) !T {
-    inline for (@typeInfo(T).@"enum".fields) |field| {
+    inline for (compat.enumFields(T)) |field| {
         if (std.mem.eql(u8, s, field.name)) {
             return @enumFromInt(field.value);
         }

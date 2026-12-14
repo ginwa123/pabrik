@@ -73,7 +73,7 @@ fn openDb(alloc: std.mem.Allocator) !struct { db: Backend, threaded: std.Io.Thre
 }
 
 fn seed(alloc: std.mem.Allocator, db: *Backend, workspace: []const u8, prefix: []const u8) !void {
-    var bufs: [9][64]u8 = @splat([_]u8{0} ** 64);
+    var bufs: [9][64]u8 = @splat(@as([64]u8, @splat(0)));
     const item = try std.fmt.bufPrint(&bufs[0], "{s}_item", .{prefix});
     const task = try std.fmt.bufPrint(&bufs[1], "{s}_task", .{prefix});
     const column = try std.fmt.bufPrint(&bufs[2], "{s}_col", .{prefix});

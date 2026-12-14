@@ -1,6 +1,7 @@
 //! `POST /api/workspaces/:workspace_id/skills`.
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 const pabrikcore = @import("pabrikcore");
 const test_db = pabrikcore.test_db;
 const gserverz = pabrikcore.gserverz;
@@ -328,7 +329,7 @@ test "useCase: a name the grammar cannot spell is InvalidName, a 400" {
     defer ctx.db.deinit();
 
     // `name` is joined onto a materialisation directory by `use_skill`, so `..` and `a/b` would escape it.
-    for ([_][]const u8{ "..", "../../etc", "a/b", "has space", ".hidden", "trailing.", "a" ** 129 }) |bad| {
+    for ([_][]const u8{ "..", "../../etc", "a/b", "has space", ".hidden", "trailing.", &repeat.str("a", 129) }) |bad| {
         try testing.expectError(
             error.InvalidName,
             useCase(alloc, &ctx.db, .{ .workspace_id = "ws_1", .body = .{ .name = bad } }),

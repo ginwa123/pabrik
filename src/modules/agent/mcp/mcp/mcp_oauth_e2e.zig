@@ -12,7 +12,7 @@ const mcp_oauth_store = @import("mcp_oauth_store.zig");
 const Io = std.Io;
 const gpa = testing.allocator;
 
-const test_sealing_key = [_]u8{0x2b} ** secrets_at_rest.KEY_LEN;
+const test_sealing_key: [secrets_at_rest.KEY_LEN]u8 = @splat(0x2b);
 
 const Stub = struct {
     threaded: std.Io.Threaded,

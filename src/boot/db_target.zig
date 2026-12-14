@@ -1,4 +1,5 @@
 const std = @import("std");
+const compat = @import("../compat.zig");
 const databases = @import("databases");
 const helpers = @import("helpers");
 const cli_flags = @import("../cli/flags.zig");
@@ -22,7 +23,7 @@ pub const Backend = enum {
     }
 
     pub fn fromText(typed: []const u8) ?Backend {
-        inline for (@typeInfo(Backend).@"enum".fields) |f| {
+        inline for (compat.enumFields(Backend)) |f| {
             if (std.mem.eql(u8, f.name, typed)) return @field(Backend, f.name);
         }
         return null;

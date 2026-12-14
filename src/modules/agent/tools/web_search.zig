@@ -1,6 +1,7 @@
 //! `web_search` — perform a real web search through a user-configured provider.
 
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const json = std.json;
 const http_client = @import("kabelweb").client;
 const schemas = @import("schemas.zig");
@@ -933,7 +934,7 @@ test "web_search: an empty config lists as an empty array, not an error" {
 
 test "web_search: a long description is truncated with a marker" {
     const alloc = testing.allocator;
-    const long = "x" ** (MAX_DESCRIPTION_BYTES + 200);
+    const long = &repeat.str("x", (MAX_DESCRIPTION_BYTES + 200));
     const trimmed = try truncateDescription(alloc, long);
     defer alloc.free(trimmed);
     try testing.expectEqual(MAX_DESCRIPTION_BYTES, trimmed.len);

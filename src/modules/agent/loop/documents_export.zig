@@ -1,6 +1,7 @@
 //! Turning a stored document into a file a browser can download, and a set of documents into one zip.
 
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const documents_store = @import("documents_store.zig");
 
 /// A markdown document exports as its own body, so the extension is the one a text editor opens.
@@ -403,7 +404,7 @@ test "fileName: a non-ASCII title survives intact" {
 
 test "fileName: a very long title is cut to the stem cap and stays valid UTF-8" {
     const alloc = testing.allocator;
-    const long = "é" ** 200;
+    const long = &repeat.str("é", 200);
     const name = try fileName(alloc, long, documents_store.FORMAT_MARKDOWN);
     defer alloc.free(name);
     try testing.expect(name.len <= MAX_STEM_BYTES + MARKDOWN_EXT.len);

@@ -1,6 +1,7 @@
 //! The SQLite connection policy pabrik opens its database with.
 
 const std = @import("std");
+const compat = @import("../compat.zig");
 const databases = @import("databases");
 const cli_flags = @import("../cli/flags.zig");
 
@@ -79,7 +80,7 @@ pub fn flagName(knob: Knob) []const u8 {
 /// The knob a flag names, or null when the name is not one of ours.
 pub fn knobForFlag(flag: []const u8) ?Knob {
     const tag = cli_flags.dbKnobTag(flag) orelse return null;
-    inline for (@typeInfo(Knob).@"enum".fields) |f| {
+    inline for (compat.enumFields(Knob)) |f| {
         if (std.mem.eql(u8, f.name, tag)) return @field(Knob, f.name);
     }
     return null;
@@ -374,7 +375,7 @@ test "the last override for a knob wins" {
 
 test "every knob round-trips through its flag name" {
     // A knob whose flag name does not parse back is a flag the user cannot reach, which is the whole point of the feature.
-    inline for (@typeInfo(Knob).@"enum".fields) |f| {
+    inline for (compat.enumFields(Knob)) |f| {
         const knob: Knob = @field(Knob, f.name);
         var buf: [80]u8 = undefined;
         const arg = try std.fmt.bufPrint(&buf, "--{s}=7", .{flagName(knob)});

@@ -1,6 +1,7 @@
 //! Which backend the console opens: the server's policy from `src/boot/db_target.zig`, copied so the console links nothing but `databases`.
 
 const std = @import("std");
+const compat = @import("../../compat.zig");
 const dialect = @import("dialect");
 
 pub const env_backend = "PABRIK_DATABASE";
@@ -15,7 +16,7 @@ pub const Backend = enum {
     }
 
     pub fn fromText(typed: []const u8) ?Backend {
-        inline for (@typeInfo(Backend).@"enum".fields) |f| {
+        inline for (compat.enumFields(Backend)) |f| {
             if (std.mem.eql(u8, f.name, typed)) return @field(Backend, f.name);
         }
         return null;

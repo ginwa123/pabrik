@@ -1,6 +1,7 @@
 //! `document` — the read/search half of the document tools: one format-agnostic tool over the same store `document_markdown` and `document_html` write to.
 
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const schemas = @import("schemas.zig");
 const AgentTool = schemas.AgentTool;
 const pabrikcore = @import("pabrikcore");
@@ -985,7 +986,7 @@ test "document search: a body hit in a large document yields a bounded excerpt" 
     defer ctx.deinit();
 
     // 8 KiB of padding AFTER the needle: without a window the result would carry 8 KiB of markdown into the context for a one-line answer.
-    const filler = "y" ** 8192;
+    const filler = &repeat.str("y", 8192);
     const body = try std.fmt.allocPrint(alloc, "NEEDLE{s}", .{filler});
     defer alloc.free(body);
     try seedAnon(alloc, .{ .db = &ctx.db, .storage = ctx.objects.asStorage() }, "Huge", body);
@@ -1004,7 +1005,7 @@ test "document search: a multi-byte body still produces valid JSON" {
     defer ctx.deinit();
 
     // The excerpt window can land mid-codepoint.
-    const body = "日本語のテキスト" ** 400;
+    const body = &repeat.str("日本語のテキスト", 400);
     try seedAnon(alloc, .{ .db = &ctx.db, .storage = ctx.objects.asStorage() }, "Ünïcödé", body);
 
     var env = try viewTool(alloc, .{ .db = &ctx.db, .storage = ctx.objects.asStorage() }, "s1", "search", "{\"query\":\"テキスト\"}");
