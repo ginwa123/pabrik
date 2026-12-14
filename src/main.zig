@@ -236,8 +236,33 @@ pub fn main(init: std.process.Init) !void {
     // Where this database lives, so the transcript archiver puts `archive.db` beside it instead of guessing a directory.
     ctxParent.db_path = if (db_handles.target.backend == .sqlite) db_handles.target.sqlite_path else "";
 
-    ctxParent.auth_enabled = cli.auth_enabled;
-    if (cli.auth_enabled) {
+    // Flags win, then the environment (a Kubernetes Secret sets these without putting them in argv). `--auth-oidc-issuer/client-id/client-secret` are one unit: any subset is a boot error, and the complete set turns auth on exactly like `--auth`.
+    const oidc_issuer = cli.oidc_issuer orelse environment.get("PABRIK_OIDC_ISSUER");
+    const oidc_client_id = cli.oidc_client_id orelse environment.get("PABRIK_OIDC_CLIENT_ID");
+    const oidc_client_secret = cli.oidc_client_secret orelse environment.get("PABRIK_OIDC_CLIENT_SECRET");
+    const oidc_parts: usize = @as(usize, @intFromBool(oidc_issuer != null)) +
+        @as(usize, @intFromBool(oidc_client_id != null)) +
+        @as(usize, @intFromBool(oidc_client_secret != null));
+    if (oidc_parts != 0 and oidc_parts != 3) {
+        std.log.err("OIDC auth needs issuer, client id and client secret together ({d}/3 given): --auth-oidc-* flags or PABRIK_OIDC_* env", .{oidc_parts});
+        std.process.exit(2);
+    }
+    const oidc_configured = oidc_parts == 3;
+    ctxParent.auth_enabled = cli.auth_enabled or oidc_configured;
+    if (oidc_configured) {
+        ctxParent.auth_oidc = .{
+            .issuer = oidc_issuer.?,
+            .client_id = oidc_client_id.?,
+            .client_secret = oidc_client_secret.?,
+            .redirect_url = cli.oidc_redirect_url orelse environment.get("PABRIK_OIDC_REDIRECT_URL"),
+            .scopes = cli.oidc_scopes orelse environment.get("PABRIK_OIDC_SCOPES") orelse pabrikcore.oidc.default_scopes,
+            .authorization_url = cli.oidc_authorization_url orelse environment.get("PABRIK_OIDC_AUTHORIZATION_URL"),
+            .token_url = cli.oidc_token_url orelse environment.get("PABRIK_OIDC_TOKEN_URL"),
+            .userinfo_url = cli.oidc_userinfo_url orelse environment.get("PABRIK_OIDC_USERINFO_URL"),
+        };
+        std.log.info("OIDC login enabled: {s}", .{oidc_issuer.?});
+    }
+    if (ctxParent.auth_enabled) {
         std.log.info("--auth on: per-user LLM config comes from users.config_json; config.json is ignored.", .{});
     }
 
@@ -289,12 +314,14 @@ pub fn main(init: std.process.Init) !void {
         std.log.info("web launch: browser mode on http://127.0.0.1:{d}/", .{port});
     }
 
+    // Loopback by default; a container sets `--host 0.0.0.0` (or PABRIK_HOST) so the Service and kubelet probes can reach the process.
+    const bind_host = cli.host orelse environment.get("PABRIK_HOST") orelse "127.0.0.1";
     const address = blk: {
-        const first = gserverz.Address.init("127.0.0.1", port) catch |err| switch (err) {
+        const first = gserverz.Address.init(bind_host, port) catch |err| switch (err) {
             error.BindFailed => {
                 // An explicit --port is operator intent: fail loud so a typo'd flag never silently serves somewhere unexpected.
                 if (cli.port != null) {
-                    std.log.err("cannot bind 127.0.0.1:{d} - address already in use (is another pabrik already running on this port?)", .{port});
+                    std.log.err("cannot bind {s}:{d} - address already in use (is another pabrik already running on this port?)", .{ bind_host, port });
                     std.process.exit(1);
                 }
                 // Default-port convenience, on every platform: the user asked for no port in particular (usually the 8081 default), so a taken port picks a free one instead of …
@@ -303,7 +330,7 @@ pub fn main(init: std.process.Init) !void {
                     std.log.err("no free port available: {s}", .{@errorName(pick_err)});
                     return pick_err;
                 };
-                break :blk try gserverz.Address.init("127.0.0.1", port);
+                break :blk try gserverz.Address.init(bind_host, port);
             },
             else => return err,
         };

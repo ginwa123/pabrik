@@ -7,20 +7,56 @@ pub const cookie_name = "pabrik_session";
 
 pub const session_max_age_secs: u32 = 30 * 24 * 3600; // 30 days
 
-/// Extract `pabrik_session` cookie value.
-pub fn parseSessionToken(headers: anytype) ?[]const u8 {
+/// Extract one cookie value by name from a request's `Cookie` header.
+pub fn parseCookie(headers: anytype, name: []const u8) ?[]const u8 {
     const cookie = headers.get("Cookie") orelse headers.get("cookie") orelse return null;
     if (cookie.len == 0) return null;
     var it = std.mem.splitScalar(u8, cookie, ';');
     while (it.next()) |part| {
         const trimmed = std.mem.trim(u8, part, " \t");
-        if (trimmed.len <= cookie_name.len + 1) continue;
-        if (!std.mem.startsWith(u8, trimmed, cookie_name ++ "=")) continue;
-        const val = std.mem.trim(u8, trimmed[cookie_name.len + 1 ..], " \t\"");
+        if (trimmed.len <= name.len + 1) continue;
+        if (!std.mem.startsWith(u8, trimmed, name) or trimmed[name.len] != '=') continue;
+        const val = std.mem.trim(u8, trimmed[name.len + 1 ..], " \t\"");
         if (val.len == 0) return null;
         return val;
     }
     return null;
+}
+
+/// Extract `pabrik_session` cookie value.
+pub fn parseSessionToken(headers: anytype) ?[]const u8 {
+    return parseCookie(headers, cookie_name);
+}
+
+/// The `auth_sessions.expires_at` expression: TIMESTAMP arithmetic the backend understands (sqlite has `datetime()`, postgres has intervals).
+pub const session_expiry_sql: []const u8 = if (database.backend_is_postgres)
+    "(now() AT TIME ZONE 'UTC') + interval '30 days'"
+else
+    "datetime('now', '+30 days')";
+
+/// Insert a fresh `auth_sessions` row for `user_id` and return the RAW cookie token (only its SHA-256 is stored). The caller owns the returned slice.
+pub fn mintSession(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    db: *database.Db,
+    user_id: []const u8,
+) ![]u8 {
+    var rand: [32]u8 = undefined;
+    io.random(&rand);
+    var raw_token: [64]u8 = undefined;
+    const hex = "0123456789abcdef";
+    for (rand, 0..) |b, i| {
+        raw_token[i * 2] = hex[b >> 4];
+        raw_token[i * 2 + 1] = hex[b & 0x0f];
+    }
+    var hash_hex: [64]u8 = undefined;
+    sha256Hex(raw_token[0..], &hash_hex);
+    try db.exec(
+        allocator,
+        "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, " ++ session_expiry_sql ++ ")",
+        &[_][]const u8{ hash_hex[0..], user_id },
+    );
+    return allocator.dupe(u8, raw_token[0..]);
 }
 
 /// Hex-encode SHA-256(token) into a 64-char lowercase string.
@@ -60,8 +96,7 @@ pub fn lookupSession(
         \\SELECT s.user_id, u.email, COALESCE(CAST(u.name AS TEXT), ''), u.role
         \\FROM auth_sessions s JOIN users u ON u.id = s.user_id
         \\WHERE s.token_hash = ?
-    ++ live_session
-    , &[_][]const u8{hash_hex[0..]}) catch return null;
+    ++ live_session, &[_][]const u8{hash_hex[0..]}) catch return null;
     defer q.deinit();
     const row = q.next() catch return null;
     const r = row orelse return null;

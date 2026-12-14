@@ -77,6 +77,7 @@ pub fn dispatchHeadless(
         .memories => |a| try runMemories(allocator, io, environment, a, log_file, db_request),
         .workspace_items => |a| try runWorkspaceItems(allocator, io, environment, a, log_file, db_request),
         .mcp_oauth => |a| try runMcpOAuth(allocator, io, environment, a, log_file, db_request),
+        .oidc => |a| try runOidc(allocator, io, a),
         .mcp_add => |a| try runMcpAdd(allocator, io, environment, a, log_file, db_request),
         .mcp_tools => |a| try runMcpTools(allocator, io, environment, a, log_file, db_request),
         .mcp_call => |a| try runMcpCall(allocator, io, environment, a, log_file, db_request),
@@ -655,4 +656,15 @@ fn runMcpOAuth(
     try out.writer.writeByte('\n');
     try writeStdout(io, out.written());
     backend.finish(0);
+}
+
+/// `pabrik headless oidc {discover,authorize-url}`: pure provider inspection, no database and no server.
+fn runOidc(allocator: std.mem.Allocator, io: std.Io, a: headless.args.OidcArgs) !void {
+    const line = headless.oidc.run(allocator, io, a) catch |err| {
+        std.log.err("headless: oidc {s} failed: {s}", .{ @tagName(a.op), @errorName(err) });
+        std.process.exit(1);
+    };
+    defer allocator.free(line);
+    try writeStdout(io, line);
+    try writeStdout(io, "\n");
 }

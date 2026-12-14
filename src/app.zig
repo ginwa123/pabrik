@@ -12,6 +12,7 @@ const mcp_http = @import("modules/agent/mcp/mcp/mcp_http.zig");
 const ai_mod = @import("modules/agent/loop/mod.zig");
 const agentic_loop_mod = @import("modules/agent/loop/workflow.zig");
 const storage_mod = @import("modules/storage/mod.zig");
+const oidc = @import("modules/config/oidc.zig");
 
 var global_ctx: ?*App = null;
 
@@ -81,6 +82,12 @@ pub const App = struct {
 
     /// Opt-in auth enforcement, set from `--auth` CLI flag.
     auth_enabled: bool = false,
+
+    /// Casdoor (or any OIDC provider) SSO. Null when `--auth-oidc-*` was not given.
+    auth_oidc: ?oidc.OidcConfig = null,
+    /// Provider metadata fetched once from `/.well-known/openid-configuration`.
+    oidc_discovery: ?oidc.Discovery = null,
+    oidc_discovery_lock: std.Io.Mutex = .init,
 
     /// Process-global MCP stdio registry, cached here so every call site goes through the singleton struct (`di.mcp_stdio_registry`) instead of calling …
     mcp_stdio_registry: ?*mcp_stdio.StdioRegistry = null,

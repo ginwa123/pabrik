@@ -93,6 +93,8 @@ pub const document_html_tool = @import("modules/agent/tools/document_html.zig");
 
 // `modules/http/HttpClient.zig` was removed — the project uses the libcurl-backed client inside the `kabelweb` package (imported via …
 pub const loggermod = @import("modules/logger/Logger.zig");
+/// OIDC SSO config and pure helpers (PKCE, signed state, authorize URL).
+pub const oidc = @import("modules/config/oidc.zig");
 pub const mcp_stdio = @import("modules/agent/mcp/mcp/mcp_stdio.zig");
 pub const mcp_scope = @import("modules/agent/mcp/mcp/mcp_scope.zig");
 pub const mcp_session_scope = @import("modules/agent/loop/mcp_session_scope.zig");
