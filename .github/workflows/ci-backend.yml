@@ -98,7 +98,7 @@ permissions:
   contents: read
 
 env:
-  ZIG_VERSION: 0.16.0
+  ZIG_VERSION: 0.17.1
   # pnpm migration (2026-08-28): npm (and the prior bun) are gone from CI
   # and build.zig. pnpm/action-setup pins pnpm 11; Node 24 + pnpm are the
   # only JS toolchain bits CI needs. The canonical lockfile is now

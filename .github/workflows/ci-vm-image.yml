@@ -53,7 +53,7 @@ permissions:
   contents: read
 
 env:
-  ZIG_VERSION: 0.16.0
+  ZIG_VERSION: 0.17.1
 
 jobs:
   # The supply-chain parsers are the part of this pipeline a typo breaks, and
