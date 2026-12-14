@@ -88,10 +88,13 @@ COPY . .
 # an existing dist as zig-out/bin/html.
 COPY --from=webapp /src/dist src/apps/desktop/dist
 
-# Both backends are always compiled in: the Kubernetes deployment runs the
-# Postgres backend without `--saas` (which is only about microVM isolation).
+# One backend per image: `databases` picks it at comptime, so "sqlite,postgres"
+# is a postgres build, not a runtime switch. The default image stays on sqlite;
+# the saas image (also what a Kubernetes Postgres deployment should run, with
+# SAAS=1 but without the --saas flag) carries postgres.
 RUN set -eux; \
-    zig build install:linux:system -Doptimize="${OPTIMIZE}" -Dno-webapp-rebuild -Ddb_used=sqlite,postgres
+    if [ "${SAAS}" = "1" ]; then db_used=sqlite,postgres; else db_used=sqlite; fi; \
+    zig build install:linux:system -Doptimize="${OPTIMIZE}" -Dno-webapp-rebuild -Ddb_used="${db_used}"
 
 FROM ubuntu:${UBUNTU_VERSION} AS runtime
 
@@ -110,11 +113,13 @@ RUN apt-get update \
       ripgrep \
  && rm -rf /var/lib/apt/lists/*
 
-# libpq is a runtime dependency of the always-compiled Postgres backend.
+# libpq is a runtime dependency of the saas (postgres) image only.
 RUN set -eux; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends libpq5; \
-    rm -rf /var/lib/apt/lists/*
+    if [ "${SAAS}" = "1" ]; then \
+      apt-get update; \
+      apt-get install -y --no-install-recommends libpq5; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
 
 COPY --from=build /usr/local/bin/pabrik /usr/local/bin/pabrik
 COPY --from=rustfs /usr/local/bin/pabrik-fs /usr/local/bin/pabrik-fs
