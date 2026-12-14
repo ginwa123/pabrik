@@ -47,6 +47,9 @@ fn cookieValue(allocator: std.mem.Allocator, value: []const u8, secure: bool) ![
 }
 
 fn failRedirect(res: gserverz.HttpResponse, reason: []const u8) !gserverz.HttpResponse {
+    // The browser only sees `/login?error=...`; this line is what makes a
+    // failed SSO attempt diagnosable from `kubectl logs`.
+    std.log.warn("auth_oidc: sign-in failed: {s}", .{reason});
     const location = try std.fmt.allocPrint(res.allocator, "/login?error={s}", .{reason});
     return res.redirect(location);
 }
@@ -141,24 +144,39 @@ pub fn authOidcCallbackHandler(
         form,
         &.{.{ .name = "Content-Type", .value = "application/x-www-form-urlencoded" }},
         .{ .timeout_ms = http_timeout_ms, .connect_timeout_ms = 5_000 },
-    ) catch return failRedirect(res, "oidc_token_unreachable");
+    ) catch |err| {
+        std.log.warn("auth_oidc: token request failed: {s}", .{@errorName(err)});
+        return failRedirect(res, "oidc_token_unreachable");
+    };
     defer token_resp.deinit(allocator);
-    if (token_resp.status_code < 200 or token_resp.status_code >= 300)
+    if (token_resp.status_code < 200 or token_resp.status_code >= 300) {
+        std.log.warn("auth_oidc: token endpoint returned HTTP {d}", .{token_resp.status_code});
         return failRedirect(res, "oidc_token_rejected");
-    const token = parseToken(allocator, token_resp.body) catch return failRedirect(res, "oidc_token_invalid");
+    }
+    const token = parseToken(allocator, token_resp.body) catch |err| {
+        std.log.warn("auth_oidc: token response is not valid JSON: {s}", .{@errorName(err)});
+        return failRedirect(res, "oidc_token_invalid");
+    };
     if (token.access_token.len == 0 and token.id_token.len == 0)
         return failRedirect(res, "oidc_token_invalid");
 
     // ── tokens -> identity ──────────────────────────────────────────────────
-    const info = fetchIdentity(allocator, &client, discovery, token) catch
+    const info = fetchIdentity(allocator, &client, discovery, token) catch |err| {
+        std.log.warn("auth_oidc: identity lookup failed: {s}", .{@errorName(err)});
         return failRedirect(res, "oidc_userinfo_failed");
+    };
 
     // ── identity -> local user + session ────────────────────────────────────
-    const user = upsertUser(allocator, ctx.io, di.db, info) catch return failRedirect(res, "oidc_user_failed");
+    const user = upsertUser(allocator, ctx.io, di.db, info) catch |err| {
+        std.log.warn("auth_oidc: user upsert failed for {s}: {s}", .{ info.email, @errorName(err) });
+        return failRedirect(res, "oidc_user_failed");
+    };
     if (!user.active) return failRedirect(res, "oidc_user_disabled");
 
-    const raw_token = auth_common.mintSession(allocator, ctx.io, di.db, user.id) catch
+    const raw_token = auth_common.mintSession(allocator, ctx.io, di.db, user.id) catch |err| {
+        std.log.warn("auth_oidc: session mint failed for {s}: {s}", .{ user.id, @errorName(err) });
         return failRedirect(res, "oidc_session_failed");
+    };
 
     // Same provisioning as password login: an account with no workspace would land on an empty sidebar.
     const provisioned = provisioning.ensureDefaultWorkspace(
@@ -234,6 +252,8 @@ fn getDiscovery(allocator: std.mem.Allocator) !oidc.Discovery {
 fn parseToken(allocator: std.mem.Allocator, body: []const u8) !TokenResponse {
     const parsed = try std.json.parseFromSliceLeaky(TokenResponse, allocator, body, .{
         .ignore_unknown_fields = true,
+        // Same ownership rule as parseClaims: never alias the response body.
+        .allocate = .alloc_always,
     });
     return parsed;
 }
@@ -260,6 +280,8 @@ fn fetchIdentity(
                     const info: ?oidc.UserInfo = toUserInfo(allocator, c) catch null;
                     if (info) |i| return i;
                 }
+            } else {
+                std.log.warn("auth_oidc: userinfo endpoint returned HTTP {d}", .{r.status_code});
             }
         }
     }
@@ -268,7 +290,12 @@ fn fetchIdentity(
 }
 
 fn parseClaims(allocator: std.mem.Allocator, body: []const u8) !Claims {
-    return std.json.parseFromSliceLeaky(Claims, allocator, body, .{ .ignore_unknown_fields = true });
+    // alloc_always: the claims outlive the response body, and std.json would
+    // otherwise leave unescaped strings pointing into it (use-after-free).
+    return std.json.parseFromSliceLeaky(Claims, allocator, body, .{
+        .ignore_unknown_fields = true,
+        .allocate = .alloc_always,
+    });
 }
 
 fn claimsFromIdToken(allocator: std.mem.Allocator, id_token: []const u8) !Claims {
@@ -357,6 +384,24 @@ test "parseToken reads access_token and tolerates extra fields" {
     const token = try parseToken(arena.allocator(), body);
     try testing.expectEqualStrings("abc", token.access_token);
     try testing.expectEqualStrings("h.p.s", token.id_token);
+}
+
+test "parseClaims copies strings out of the response body" {
+    // Regression for the use-after-free: std.json's default alloc_if_needed
+    // aliases the input for unescaped strings, and the userinfo body is freed
+    // when the request returns. alloc_always must keep the claims independent.
+    const body = try testing.allocator.dupe(u8, "{\"sub\":\"u1\",\"email\":\"a@b.c\"}");
+    defer testing.allocator.free(body);
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    const claims = try parseClaims(arena.allocator(), body);
+    const body_start = @intFromPtr(body.ptr);
+    const body_end = body_start + body.len;
+    for ([_][]const u8{ claims.sub.?, claims.email.? }) |value| {
+        const ptr = @intFromPtr(value.ptr);
+        try testing.expect(ptr < body_start or ptr >= body_end);
+    }
 }
 
 test "claimsFromIdToken decodes the middle segment" {
