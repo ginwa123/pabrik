@@ -1,0 +1,12 @@
+#!/bin/sh
+# mcp-http-hello-world - pabrik's MCP Streamable HTTP self-test target.
+# Checked in and installed by build.zig; invokes the compiled TypeScript
+# output (dist/index.js) via node. Resolves the install path relative to
+# this script so the binary works from anywhere.
+# Usage: mcp-http-hello-world <port>  (port is a CLI positional arg,
+# default 3000 if omitted).
+set -e
+SCRIPT_DIR=$(dirname "$0")
+# zig-out/bin/mcp-http-hello-world -> zig-out/bin/. We need to
+# reach <repo-root>/src/apps/mcp_http_hello_world/dist/index.js.
+exec node "$SCRIPT_DIR/../../src/apps/mcp_http_hello_world/dist/index.js" "$@"

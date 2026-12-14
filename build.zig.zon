@@ -206,8 +206,8 @@
         // ask for object metadata without downloading the object. It is the
         // one verb the enum was missing; `perform` sets CURLOPT_NOBODY for it.
         .kabelweb = .{
-            .url = "git+https://github.com/ginwa123/kabelweb.git#610d1490889324ad67fde5d7c0d5fb56626e1090",
-            .hash = "kabelweb-0.0.0-vhZamx-AkACiXA8iCYR_sC5dOOJIUfOeu61nc8ZUsdSf",
+            .url = "git+https://github.com/ginwa123/kabelweb.git#537a07054f649f639e15558a6e59719ef9aac1d8",
+            .hash = "kabelweb-0.0.0-vhZamxSvjwDGBGi9V5uqLDKTmYmJc-zjIvtBtKQhe452",
         },
         // The Zig linter (github.com/ginwa123/zglint), moved out of
         // `src/modules/zginlint/`. A std-only package with no dependencies of
