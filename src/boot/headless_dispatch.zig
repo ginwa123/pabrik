@@ -78,6 +78,7 @@ pub fn dispatchHeadless(
         .workspace_items => |a| try runWorkspaceItems(allocator, io, environment, a, log_file, db_request),
         .mcp_oauth => |a| try runMcpOAuth(allocator, io, environment, a, log_file, db_request),
         .oidc => |a| try runOidc(allocator, io, a),
+        .shell_exec => |a| try runShellExec(allocator, io, a),
         .mcp_add => |a| try runMcpAdd(allocator, io, environment, a, log_file, db_request),
         .mcp_tools => |a| try runMcpTools(allocator, io, environment, a, log_file, db_request),
         .mcp_call => |a| try runMcpCall(allocator, io, environment, a, log_file, db_request),
@@ -656,6 +657,17 @@ fn runMcpOAuth(
     try out.writer.writeByte('\n');
     try writeStdout(io, out.written());
     backend.finish(0);
+}
+
+/// `pabrik headless shell-exec <command>`: the agent's own spawn path (sandbox uid, scrubbed env) without a server, so the deployment can be verified.
+fn runShellExec(allocator: std.mem.Allocator, io: std.Io, a: headless.args.ShellExecArgs) !void {
+    const line = headless.shell_exec.run(allocator, io, a) catch |err| {
+        std.log.err("headless: shell-exec failed: {s}", .{@errorName(err)});
+        std.process.exit(1);
+    };
+    defer allocator.free(line);
+    try writeStdout(io, line);
+    try writeStdout(io, "\n");
 }
 
 /// `pabrik headless oidc {discover,authorize-url}`: pure provider inspection, no database and no server.

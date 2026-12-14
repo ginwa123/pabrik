@@ -118,6 +118,11 @@ pub const McpOAuthArgs = struct {
     state: []const u8 = "",
 };
 
+/// `pabrik headless shell-exec <command…>`: one command through the agent's own spawn path (sandbox uid + scrubbed env), no server.
+pub const ShellExecArgs = struct {
+    command: []const u8,
+};
+
 /// The OIDC verbs: fetch provider metadata, or build the authorization URL a browser would be sent to. Both reuse the production `oidc` helpers.
 pub const OidcOp = enum {
     discover,
@@ -329,6 +334,7 @@ pub const FailureKind = enum {
     workspace_items_invalid_value,
     oidc_unknown_op,
     oidc_requires_flag,
+    shell_exec_requires_command,
 };
 
 pub const Failure = struct {
@@ -394,6 +400,7 @@ pub const HELP_TEXT = "pabrik headless — run the pabrik backend with no HTTP s
     "             [--instruction <text>] [--description <text>] [--cwd <dir>] [--enabled 0|1]\n" ++
     "      edit flags: --workspace <id> --item <id> [--name <n>] [--path <p>] [--schedule <cron>]\n" ++
     "             [--instruction <text>] [--description <text>] [--cwd <dir>] [--enabled 0|1]\n" ++
+    "  pabrik headless shell-exec <command>     One command through the agent's spawn path\n" ++
     "  pabrik headless oidc <op> [flags]        Inspect an OIDC provider without a server\n" ++
     "      ops: discover | authorize-url\n" ++
     "      flags: --issuer <url> --client-id <id> --redirect-uri <uri> [--scope <s>]\n" ++
@@ -437,6 +444,7 @@ pub const Outcome = union(enum) {
     workspace_items: WorkspaceItemsArgs,
     mcp_oauth: McpOAuthArgs,
     oidc: OidcArgs,
+    shell_exec: ShellExecArgs,
     mcp_add: McpAddArgs,
     mcp_tools: McpToolsArgs,
     mcp_call: McpCallArgs,
@@ -472,6 +480,7 @@ pub fn parse(argv: []const []const u8) ParseError!Outcome {
     if (std.mem.eql(u8, verb, "workspace-items")) return try parseWorkspaceItems(rest);
     if (std.mem.eql(u8, verb, "mcp-oauth")) return try parseMcpOAuth(rest);
     if (std.mem.eql(u8, verb, "oidc")) return try parseOidc(rest);
+    if (std.mem.eql(u8, verb, "shell-exec")) return try parseShellExec(rest);
     if (std.mem.eql(u8, verb, "mcp-add")) return try parseMcpAdd(rest);
     if (std.mem.eql(u8, verb, "mcp-tools")) return try parseMcpTools(rest);
     if (std.mem.eql(u8, verb, "mcp-call")) return try parseMcpCall(rest);
@@ -604,6 +613,18 @@ fn parseCompaction(argv: []const []const u8) ParseError!Outcome {
 
     if (session_id.len == 0) return fail(.{ .kind = .compaction_requires_session });
     return .{ .compaction = .{ .session_id = session_id, .force = force } };
+}
+
+/// `shell-exec <command words…>`: join the words into one shell command.
+fn parseShellExec(argv: []const []const u8) ParseError!Outcome {
+    if (argv.len == 0) return fail(.{ .kind = .shell_exec_requires_command });
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(std.heap.page_allocator);
+    for (argv, 0..) |word, i| {
+        if (i > 0) try out.append(std.heap.page_allocator, ' ');
+        try out.appendSlice(std.heap.page_allocator, word);
+    }
+    return .{ .shell_exec = .{ .command = try out.toOwnedSlice(std.heap.page_allocator) } };
 }
 
 /// `oidc <discover|authorize-url> [--issuer URL] [--client-id ID] [--redirect-uri URI] ...`
@@ -1329,6 +1350,7 @@ pub fn reportFailure(f: Failure) void {
         .workspace_items_invalid_value => std.log.err("headless: workspace-items got an invalid value for {s}", .{f.value}),
         .oidc_unknown_op => std.log.err("headless: unknown oidc op '{s}'", .{f.value}),
         .oidc_requires_flag => std.log.err("headless: oidc needs {s}", .{f.value}),
+        .shell_exec_requires_command => std.log.err("headless: shell-exec requires a command", .{}),
     }
 }
 

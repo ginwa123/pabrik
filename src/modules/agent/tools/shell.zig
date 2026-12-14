@@ -8,6 +8,50 @@ const loggermod = @import("../../logger/Logger.zig");
 
 const sanitizeControlChars = helpers.sanitize_control_chars;
 
+/// The uid/gid agent commands run as (`PABRIK_AGENT_UID`/`PABRIK_AGENT_GID`; unset = inherit the server's). Dropping privileges needs a root server.
+pub const SandboxIds = struct {
+    uid: ?std.posix.uid_t = null,
+    gid: ?std.posix.gid_t = null,
+};
+
+pub fn sandboxIds() SandboxIds {
+    if (comptime builtin.os.tag == .windows) return .{};
+    const uid = parseSandboxId(std.c.getenv("PABRIK_AGENT_UID"));
+    const gid = parseSandboxId(std.c.getenv("PABRIK_AGENT_GID"));
+    // Both or neither: a half-set pair would leave the child with the parent's group.
+    if (uid == null or gid == null) return .{};
+    return .{ .uid = uid, .gid = gid };
+}
+
+fn parseSandboxId(raw: ?[*:0]const u8) ?u32 {
+    const ptr = raw orelse return null;
+    const n = std.fmt.parseInt(u32, std.mem.sliceTo(ptr, 0), 10) catch return null;
+    return if (n == 0) null else n; // never "drop" to root
+}
+
+/// True for variables the agent has no business seeing: the server's own configuration carries the DB conninfo, the OIDC secret and the master key.
+pub fn isSecretEnv(key: []const u8) bool {
+    if (std.mem.startsWith(u8, key, "PABRIK_")) return true;
+    return std.mem.eql(u8, key, "VAULT_TOKEN");
+}
+
+/// This process's environment minus `isSecretEnv` entries, for agent commands.
+pub fn agentEnvironMap(allocator: std.mem.Allocator) !std.process.Environ.Map {
+    var out = std.process.Environ.Map.init(allocator);
+    errdefer out.deinit();
+    if (comptime builtin.os.tag != .windows) {
+        var i: usize = 0;
+        while (std.c.environ[i]) |entry| : (i += 1) {
+            const text = std.mem.span(entry);
+            const eq = std.mem.indexOfScalar(u8, text, '=') orelse continue;
+            const key = text[0..eq];
+            if (isSecretEnv(key)) continue;
+            try out.put(key, text[eq + 1 ..]);
+        }
+    }
+    return out;
+}
+
 /// Canonical wire schema.
 pub const RunMode = enum {
     foreground,
@@ -659,6 +703,9 @@ pub fn run_shell_command_with(
     argv_buf[argv_prefix.len] = command;
     const argv = argv_buf[0 .. argv_prefix.len + 1];
 
+    var child_env = try agentEnvironMap(allocator);
+    defer child_env.deinit();
+    const ids = sandboxIds();
     var child = try std.process.spawn(io, .{
         .argv = argv,
         .cwd = .{ .path = cwd },
@@ -667,6 +714,9 @@ pub fn run_shell_command_with(
         .stderr = .pipe,
         // Zig 0.16: `?posix.pid_t = null`.
         .pgid = if (comptime builtin.os.tag == .windows) null else @as(?std.posix.pid_t, 0),
+        .environ_map = &child_env,
+        .uid = ids.uid,
+        .gid = ids.gid,
     });
     // On Windows, `posix.pid_t` is `void` (Windows has no POSIX pid concept), so the historical `kill(-child_pgid, .KILL)` group- kill pattern compiles only on POSIX.
     const child_pgid: c_int = blk: {
@@ -894,6 +944,9 @@ fn spawn_background(
     argv_buf[argv_prefix.len] = bg_command;
     const argv = argv_buf[0 .. argv_prefix.len + 1];
 
+    var child_env = try agentEnvironMap(allocator);
+    defer child_env.deinit();
+    const ids = sandboxIds();
     var child = try std.process.spawn(io, .{
         .argv = argv,
         // The `nohup … &` idiom runs in the shell we spawn here, and the detached process inherits THAT shell's cwd — so honoring `cwd` on this spawn is what puts the …
@@ -901,6 +954,9 @@ fn spawn_background(
         .stdin = .close,
         .stdout = .pipe,
         .stderr = .ignore,
+        .environ_map = &child_env,
+        .uid = ids.uid,
+        .gid = ids.gid,
     });
 
     var pid_buf: [32]u8 = undefined;
@@ -974,6 +1030,9 @@ fn spawn_detached_native(
     argv_buf[argv_prefix.len] = command;
     const argv = argv_buf[0 .. argv_prefix.len + 1];
 
+    var child_env = try agentEnvironMap(allocator);
+    defer child_env.deinit();
+    const ids = sandboxIds();
     const child = try std.process.spawn(io, .{
         .argv = argv,
         // `cwd` is what puts the detached command in the caller's directory; `.inherit` here is the wrong-tree bug `spawn_background` was fixed for, and there is no …
@@ -983,6 +1042,9 @@ fn spawn_detached_native(
         .stderr = .{ .file = log_file },
         // A new process group whose id equals the child's pid: this is what makes `kill(-pid)` a tree kill.
         .pgid = if (comptime builtin.os.tag == .windows) null else @as(?std.posix.pid_t, 0),
+        .environ_map = &child_env,
+        .uid = ids.uid,
+        .gid = ids.gid,
     });
 
     const pid = childPidForLog(child) orelse return error.SpawnedWithoutPid;
@@ -1919,4 +1981,22 @@ test "run_shell_command_with: a hook that never fires leaves the run unchanged" 
     try testing.expect(!out.timeout);
     try testing.expectEqual(@as(i32, 0), out.exit_code);
     try testing.expect(std.mem.indexOf(u8, out.stdout, "still-running") != null);
+}
+
+test "sandbox: parseSandboxId accepts a real uid and rejects root or junk" {
+    try testing.expectEqual(@as(?u32, 65532), parseSandboxId("65532"));
+    // Dropping "to root" is not a sandbox.
+    try testing.expectEqual(@as(?u32, null), parseSandboxId("0"));
+    try testing.expectEqual(@as(?u32, null), parseSandboxId("nope"));
+    try testing.expectEqual(@as(?u32, null), parseSandboxId(null));
+}
+
+test "sandbox: isSecretEnv hides the server's config and Vault token" {
+    try testing.expect(isSecretEnv("PABRIK_DATABASE_CONNINFO"));
+    try testing.expect(isSecretEnv("PABRIK_OIDC_CLIENT_SECRET"));
+    try testing.expect(isSecretEnv("PABRIK_SECRETS_MASTER_KEY"));
+    try testing.expect(isSecretEnv("VAULT_TOKEN"));
+    try testing.expect(!isSecretEnv("PATH"));
+    try testing.expect(!isSecretEnv("HOME"));
+    try testing.expect(!isSecretEnv("PABRIKX"));
 }
