@@ -68,6 +68,7 @@ const harness_orphan_reap_test = @import("harness_orphan_reap_test.zig");
 const harness_port_random_test = @import("harness_port_random_test.zig");
 const harness_safety_test = @import("harness_safety_test.zig");
 const headless_run_test = @import("headless_run_test.zig");
+const agent_read_image_test = @import("agent_read_image_test.zig");
 const headless_documents_test = @import("headless_documents_test.zig");
 const headless_slash_document_test = @import("headless_slash_document_test.zig");
 const agent_document_tools_content_test = @import("agent_document_tools_content_test.zig");
@@ -239,6 +240,7 @@ pub const suites = .{
     harness_port_random_test,
     harness_safety_test,
     headless_run_test,
+    agent_read_image_test,
     headless_documents_test,
     headless_slash_document_test,
     agent_document_tools_content_test,

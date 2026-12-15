@@ -152,6 +152,7 @@ pub const model_catalog_refresh = @import("modules/agent/loop/model_catalog_refr
 // Plan 2026-09-10-web-launch-toggle: random loopback port picker for browser mode (`--port 0` resolution).
 pub const web_port = @import("modules/config/web_port.zig");
 pub const read_file = @import("modules/agent/tools/read_file.zig");
+pub const read_image = @import("modules/agent/tools/read_image.zig");
 pub const write_file = @import("modules/agent/tools/write_file.zig");
 pub const remove_file = @import("modules/agent/tools/remove_file.zig");
 pub const system_folder = @import("modules/system_folder/system_folder.zig");

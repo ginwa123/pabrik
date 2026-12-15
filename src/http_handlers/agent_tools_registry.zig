@@ -230,6 +230,7 @@ test "useCase: every path-taking tool REQUIRES an absolute cwd" {
 
     const path_tools = [_][]const u8{
         "read_file",
+        "read_image",
         "write_file",
         "text_replace",
         "remove_file",

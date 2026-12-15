@@ -253,7 +253,27 @@ pub fn explain(allocator: std.mem.Allocator, err: anyerror, context: ?[]const u8
         error.ImageTooLarge => try pathMsg(
             allocator,
             context,
-            "is an image larger than the 4 MB inline cap. Downscale or re-capture it at a smaller size, then read it again.",
+            "is an image larger than the inline size cap. Downscale or re-capture it at a smaller size, then read it again.",
+        ),
+        error.ImageOverVisionLimit => try pathMsg(
+            allocator,
+            context,
+            "is an image whose longest side is over the 1568 px vision limit, and only PNG can be downscaled in-process. Convert it to PNG or resize it first.",
+        ),
+        error.NotAnImage => try pathMsg(
+            allocator,
+            context,
+            "is not a supported image. `read_image` accepts png, jpeg, gif and webp, detected from the bytes (not the file extension).",
+        ),
+        error.UnsupportedPng => try pathMsg(
+            allocator,
+            context,
+            "is a PNG this tool cannot re-encode (only 8-bit, non-interlaced gray / rgb / gray+alpha / rgba). Convert it to a standard 8-bit PNG or resize it first.",
+        ),
+        error.InvalidPng, error.InvalidPngFilter => try pathMsg(
+            allocator,
+            context,
+            "is not a valid PNG (its chunks or pixel stream are corrupt). Re-capture or convert it, then retry.",
         ),
         error.OldStrNotFound => try allocator.dupe(
             u8,

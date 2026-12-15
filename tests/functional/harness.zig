@@ -48,7 +48,8 @@ fn entropyPrng(io: Io) std.Random.DefaultPrng {
 fn entropySeed(io: Io) u64 {
     // NANOSECONDS, not milliseconds.
     const ts: u64 = @truncate(@as(u96, @bitCast(Io.Timestamp.now(io, .real).toNanoseconds())));
-    const pid: u64 = if (is_windows) 0 else @intCast(std.os.linux.getpid());
+    // `std.c.getpid` is the portable one: `std.os.linux.getpid` issues the Linux syscall number, which macOS answers with SIGSYS rather than a pid.
+    const pid: u64 = if (is_windows) 0 else @intCast(std.c.getpid());
     const seq = seed_counter.fetchAdd(1, .monotonic);
     return (ts << 8) ^ (pid << 32) ^ seq ^ @intFromPtr(&ts);
 }
@@ -552,7 +553,7 @@ pub const Harness = struct {
         const child_pid: u32 = if (is_windows) 0 else @intCast(child.id.?);
 
         // 11.
-        const self_pid: u32 = if (is_windows) 0 else @intCast(std.os.linux.getpid());
+        const self_pid: u32 = if (is_windows) 0 else @intCast(std.c.getpid());
         const pidfile = try std.fs.path.join(gpa, &.{ temp_dir, ".harness.pid" });
         defer gpa.free(pidfile);
         writePidfile(io, gpa, pidfile, self_pid, child_pid) catch {};
@@ -1059,7 +1060,7 @@ pub fn reapOrphanTestPids(io: Io, gpa: Allocator) !usize {
 
         // Harness is dead. Kill the `pabrik` child if alive — POSIX only
         if (!is_windows) {
-            const self_pid: u32 = @intCast(std.os.linux.getpid());
+            const self_pid: u32 = @intCast(std.c.getpid());
             if (pabrik_pid != 0 and pabrik_pid != self_pid) {
                 signalGroup(pabrik_pid, SIGTERM);
                 if (!waitPidDead(io, pabrik_pid, 1.0)) {

@@ -9,6 +9,7 @@ const agent = pabrikcore.agent;
 const AgentTool = pabrikcore.agent.AgentTool;
 
 const read_file_mod = pabrikcore.read_file;
+const read_image_mod = pabrikcore.read_image;
 const text_replace_mod = pabrikcore.text_replace_tool;
 const write_file_mod = pabrikcore.write_file;
 const search_skills_mod = pabrikcore.skill_tools;
@@ -125,6 +126,7 @@ pub fn equips(allocator: std.mem.Allocator) []const AgentTool {
         command_tool_mod.command_tool,
         process_tool_mod.process_tool,
         read_file_mod.read_file_tool,
+        read_image_mod.read_image_tool,
         write_file_mod.write_file_tool,
         text_replace_mod.text_replace_tool,
         remove_file_mod.remove_file_tool,
@@ -233,6 +235,7 @@ pub fn UNIFIED_TOOL_REGISTRY() []const ToolInfo {
         .{ .name = "command", .exec = tools.execCommand, .tool_def = command_tool_mod.command_tool },
         .{ .name = "process", .exec = tools.execProcess, .tool_def = process_tool_mod.process_tool },
         .{ .name = "read_file", .exec = tools.execReadFile, .tool_def = read_file_mod.read_file_tool },
+        .{ .name = "read_image", .exec = tools.execReadImage, .tool_def = read_image_mod.read_image_tool },
         .{ .name = "write_file", .exec = tools.execWriteFile, .tool_def = write_file_mod.write_file_tool },
         .{ .name = "text_replace", .exec = tools.execTextReplace, .tool_def = text_replace_mod.text_replace_tool },
         .{ .name = "remove_file", .exec = tools.execRemoveFile, .tool_def = remove_file_mod.remove_file_tool },

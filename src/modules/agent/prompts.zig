@@ -1638,6 +1638,24 @@ test "PullRequestToolRule mandates the binding, keeps creation with the forge CL
     try std.testing.expect(contains(prompt, "Self-check"));
 }
 
+test "PullRequestToolRule checks an existing PR before pushing and branches off main when it is done" {
+    const prompt: []const u8 = PullRequestToolRule;
+
+    // Status first, with whatever tool the session has.
+    try std.testing.expect(contains(prompt, "Before pushing any fix"));
+    try std.testing.expect(contains(prompt, "If no PR is given, ask the user"));
+    // The two outcomes and what each one means for the branch.
+    try std.testing.expect(contains(prompt, "OPEN"));
+    try std.testing.expect(contains(prompt, "MERGED or CLOSED"));
+    try std.testing.expect(contains(prompt, "never push to the old branch"));
+    try std.testing.expect(contains(prompt, "latest main"));
+    try std.testing.expect(contains(prompt, "Follow-up to #<number>"));
+    // Never guess a status, never push to main, always hand back the link.
+    try std.testing.expect(contains(prompt, "ask the user instead of guessing"));
+    try std.testing.expect(contains(prompt, "Never push directly to main"));
+    try std.testing.expect(contains(prompt, "share the PR link"));
+}
+
 test "AutoMergeToolRule gates the merge on the note and on a green wait" {
     const prompt: []const u8 = AutoMergeToolRule;
 
