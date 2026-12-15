@@ -1,4 +1,5 @@
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 const config_mod = @import("../../config/Config.zig");
 
 pub const Backend = config_mod.LlmConfig.Backend;
@@ -287,8 +288,8 @@ pub fn freeModelsList(allocator: std.mem.Allocator, refs: []ModelRef) void {
 }
 
 pub fn isFreeModelId(model_id: []const u8) bool {
-    if (std.ascii.indexOfIgnoreCase(model_id, "free") != null) return true;
-    return std.ascii.indexOfIgnoreCase(model_id, "contributor") != null;
+    if (compat.indexOfIgnoreCase(model_id, "free") != null) return true;
+    return compat.indexOfIgnoreCase(model_id, "contributor") != null;
 }
 
 pub fn isFreeFromCost(cost_input: ?f64, cost_output: ?f64) ?bool {

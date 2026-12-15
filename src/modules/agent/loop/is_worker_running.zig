@@ -49,9 +49,7 @@ test "isWorkerRunning returns false for a session_id not in the worker table" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO worker (id, session_id, working_directory, last_activity_nano) VALUES ('other', 's_other', '/tmp', 0)",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO worker (id, session_id, working_directory, last_activity_nano) VALUES ('other', 's_other', '/tmp', 0)", &.{});
     try testing.expect(!isWorkerRunning(testing.allocator, &s.db, "nope"));
 }
 
@@ -59,9 +57,7 @@ test "isWorkerRunning returns true after the worker row is inserted" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO worker (id, session_id, working_directory, last_activity_nano) VALUES ('w1', 's1', '/tmp', 0)",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO worker (id, session_id, working_directory, last_activity_nano) VALUES ('w1', 's1', '/tmp', 0)", &.{});
     try testing.expect(isWorkerRunning(testing.allocator, &s.db, "w1"));
 }
 

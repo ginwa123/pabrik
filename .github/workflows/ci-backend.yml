@@ -98,7 +98,7 @@ permissions:
   contents: read
 
 env:
-  ZIG_VERSION: 0.16.0
+  ZIG_VERSION: 0.17.1
   # pnpm migration (2026-08-28): npm (and the prior bun) are gone from CI
   # and build.zig. pnpm/action-setup pins pnpm 11; Node 24 + pnpm are the
   # only JS toolchain bits CI needs. The canonical lockfile is now
@@ -323,11 +323,21 @@ jobs:
         # A line the tree genuinely cannot silence (a vendored package's own
         # print) is admitted with an explicit `--allow <regex>` here, so the
         # exception is a diff a reviewer sees.
+        #
+        # `failed command: pkg-config --list-all` is the `databases` package
+        # (ruangsql) linking sqlite3 / libpq / ssl / crypto through
+        # `linkSystemLibrary(…, .{})`: on the Windows runner Strawberry Perl's
+        # `pkg-config.BAT` is on PATH and exits non-zero, and Zig relays the
+        # tolerated failure under the otherwise-green compile step. The link
+        # still resolves from vcpkg's library path, so the suite passes. The
+        # real fix is ruangsql's build.zig (`.use_pkg_config = .no`), not this
+        # log.
         shell: bash
         run: |
           set -uo pipefail
           bash scripts/check-zig-test-output-clean.sh \
-            --summary "$RUNNER_TEMP/zig-test/summary.log"
+            --summary "$RUNNER_TEMP/zig-test/summary.log" \
+            --allow '^failed command: pkg-config --list-all$'
 
       - name: Foreign-key integrity (zig build db:fk-check)
         # `PRAGMA foreign_keys` is per connection, and the schema now leans on

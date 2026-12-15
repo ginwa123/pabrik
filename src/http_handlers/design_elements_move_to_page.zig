@@ -308,10 +308,8 @@ fn setupHandlerMoveToPageDb() !HandlerTestCtx {
     const tmpdir_path = try testing_handler.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_move_to_page_handler";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
     return .{
@@ -466,10 +464,8 @@ test "useCase rejects CrossDesign (target on different design item, 400 contract
     const tmp2_len = try tmp2.dir.realPath(testing_handler.io, &tmp2_buf);
     const tmp2_path = try testing_handler.allocator.dupe(u8, tmp2_buf[0..tmp2_len]);
     defer alloc.free(tmp2_path);
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES ('item_other', 'ws_test', 'design', ?)",
-        &.{tmp2_path});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES ('item_other', 'ws_test', 'design', ?)", &.{tmp2_path});
     const item_other_slice = try alloc.dupe(u8, "item_other");
     defer alloc.free(item_other_slice);
     const other_page_id = try design_model.setDesignPage(alloc, &ctx.db, .{
@@ -532,20 +528,15 @@ test "useCase with apply_to_children=false moves only the root (cascade disabled
     try testing_handler.expectEqualStrings(target_page_id, output.updated[0].page_id);
 
     // Confirm children are still on the source page via a fresh read.
-    var c1_pid_q = try ctx.db.query(alloc,
-        "SELECT page_id FROM design_page_elements WHERE id = ?",
-        &.{"elem_c1"});
+    var c1_pid_q = try ctx.db.query(alloc, "SELECT page_id FROM design_page_elements WHERE id = ?", &.{"elem_c1"});
     defer c1_pid_q.deinit();
     const c1_row = (try c1_pid_q.next()) orelse unreachable;
     defer c1_row.deinit(alloc);
     try testing_handler.expectEqualStrings(source_page_id, c1_row.values[0]);
 
-    var c2_pid_q = try ctx.db.query(alloc,
-        "SELECT page_id FROM design_page_elements WHERE id = ?",
-        &.{"elem_c2"});
+    var c2_pid_q = try ctx.db.query(alloc, "SELECT page_id FROM design_page_elements WHERE id = ?", &.{"elem_c2"});
     defer c2_pid_q.deinit();
     const c2_row = (try c2_pid_q.next()) orelse unreachable;
     defer c2_row.deinit(alloc);
     try testing_handler.expectEqualStrings(source_page_id, c2_row.values[0]);
 }
-

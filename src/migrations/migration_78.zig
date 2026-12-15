@@ -21,12 +21,10 @@ pub const Migration076AddAgentsAndAgentKnowledgeAndAgentTools = struct {
             \\    description TEXT NOT NULL DEFAULT '',
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (workspace_item_id) REFERENCES workspace_items(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agents_workspace_item_id ON agents(workspace_item_id)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agents_workspace_item_id ON agents(workspace_item_id)", &[_][]const u8{});
 
         // 2.
         try db.exec(allocator,
@@ -38,16 +36,12 @@ pub const Migration076AddAgentsAndAgentKnowledgeAndAgentTools = struct {
             \\    position INTEGER NOT NULL DEFAULT 0,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_knowledge_agent_id ON agent_knowledge(agent_id)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_knowledge_agent_id ON agent_knowledge(agent_id)", &[_][]const u8{});
         // Composite index for the position DESC ordering used by the `agentKnowledgeListHandler` SELECT.
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_knowledge_agent_id_position ON agent_knowledge(agent_id, position DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_knowledge_agent_id_position ON agent_knowledge(agent_id, position DESC)", &[_][]const u8{});
 
         // 3. `agent_tools` — N-1 with `agents`.
         try db.exec(allocator,
@@ -57,15 +51,11 @@ pub const Migration076AddAgentsAndAgentKnowledgeAndAgentTools = struct {
             \\    tool_name TEXT NOT NULL,
             \\    enabled INTEGER NOT NULL DEFAULT 1,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_agent_tools_agent_id ON agent_tools(agent_id)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_agent_tools_agent_id ON agent_tools(agent_id)", &[_][]const u8{});
         // Named UNIQUE index — checked by name in the migration test, and the handler maps UNIQUE violations to HTTP 409.
-        try db.exec(allocator,
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_agent_tools_agent_tool ON agent_tools(agent_id, tool_name)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE UNIQUE INDEX IF NOT EXISTS uq_agent_tools_agent_tool ON agent_tools(agent_id, tool_name)", &[_][]const u8{});
     }
 };

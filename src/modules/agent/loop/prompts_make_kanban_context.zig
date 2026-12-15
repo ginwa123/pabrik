@@ -450,7 +450,8 @@ fn setupDb() !TestCtx {
 
 fn insertWorkspaceItem(ctx: *TestCtx, id: []const u8, ws_id: []const u8, item_type: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position) VALUES (?, ?, ?, 'Test', '/tmp', 0)",
         &[_][]const u8{ id, ws_id, item_type },
     );
@@ -458,7 +459,8 @@ fn insertWorkspaceItem(ctx: *TestCtx, id: []const u8, ws_id: []const u8, item_ty
 
 fn insertTask(ctx: *TestCtx, task_id: []const u8, item_id: []const u8) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO workspace_item_tasks (id, name, workspace_item_id, created_at, updated_at, task_type) VALUES (?, 'T', ?, datetime('now'), datetime('now'), 'standard')",
         &[_][]const u8{ task_id, item_id },
     );
@@ -474,12 +476,14 @@ fn insertColumnWithDescription(ctx: *TestCtx, col_id: []const u8, item_id: []con
     defer alloc.free(pos_str);
     // Backend.exec binds "" as NULL (empty-slice-as-NULL pitfall), which violates NOT NULL on description.
     if (desc.len == 0) {
-        try ctx.db.exec(alloc,
+        try ctx.db.exec(
+            alloc,
             "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES (?, ?, ?, ?)",
             &[_][]const u8{ col_id, item_id, name, pos_str },
         );
     } else {
-        try ctx.db.exec(alloc,
+        try ctx.db.exec(
+            alloc,
             "INSERT INTO kanban_columns (id, workspace_item_id, name, description, position) VALUES (?, ?, ?, ?, ?)",
             &[_][]const u8{ col_id, item_id, name, desc, pos_str },
         );
@@ -490,7 +494,8 @@ fn insertKanban(ctx: *TestCtx, task_id: []const u8, col_id: []const u8, pos: i64
     const alloc = testing.allocator;
     const pos_str = try std.fmt.allocPrint(alloc, "{d}", .{pos});
     defer alloc.free(pos_str);
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES (?, ?, ?)",
         &[_][]const u8{ task_id, col_id, pos_str },
     );

@@ -13,7 +13,8 @@ pub const Migration093AddOwnerColumns = struct {
 
     pub fn up(db: *Backend, allocator: std.mem.Allocator) anyerror!void {
         try addColumnIfMissing(.{ .db = db }, allocator, "worker", "user_id", "user_id TEXT");
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_worker_user_id ON worker(user_id)",
             &[_][]const u8{},
         );

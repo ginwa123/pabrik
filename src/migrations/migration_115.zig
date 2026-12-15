@@ -82,7 +82,7 @@ test "Migration115 replaying is a no-op" {
 
     var rows = try db.query(alloc,
         \\SELECT COUNT(*) FROM 
-        ++ comptime dialect.tableColumns("workspaces") ++
+    ++ comptime dialect.tableColumns("workspaces") ++
         \\
         \\WHERE name = 'is_vm'
     , &[_][]const u8{});

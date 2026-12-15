@@ -72,7 +72,7 @@ pub const ModelFacts = struct {
 
 /// ONE `reasoning_options` entry.
 pub const RawReasoningOption = struct {
-    @"type": ?[]const u8 = null,
+    type: ?[]const u8 = null,
     /// SIGNED on purpose: models.dev writes `-1` for "no minimum" (nvidia nemotron-3-nano-omni).
     min: ?i64 = null,
     /// `null` ENTRIES occur, not just a null ARRAY: `sarvam-30b` ships `[null,"low","medium","high"]`, which `[]const []const u8` cannot hold.
@@ -462,7 +462,7 @@ fn reasoningFromRaw(m: RawModel) ReasoningKind {
     var has_effort = false;
     var has_budget = false;
     for (opts) |o| {
-        const t = o.@"type" orelse continue;
+        const t = o.type orelse continue;
         if (std.mem.eql(u8, t, "effort")) has_effort = true;
         if (std.mem.eql(u8, t, "budget_tokens")) has_budget = true;
     }
@@ -477,7 +477,7 @@ fn reasoningFromRaw(m: RawModel) ReasoningKind {
 fn effortValuesRaw(m: RawModel) ?[]const ?[]const u8 {
     const opts = m.reasoning_options orelse return null;
     for (opts) |o| {
-        const t = o.@"type" orelse continue;
+        const t = o.type orelse continue;
         if (std.mem.eql(u8, t, "effort")) return o.values;
     }
     return null;
@@ -487,7 +487,7 @@ fn effortValuesRaw(m: RawModel) ?[]const ?[]const u8 {
 fn budgetMinRaw(m: RawModel) ?u32 {
     const opts = m.reasoning_options orelse return null;
     for (opts) |o| {
-        const t = o.@"type" orelse continue;
+        const t = o.type orelse continue;
         if (!std.mem.eql(u8, t, "budget_tokens")) continue;
         const raw = o.min orelse return null;
         if (raw <= 0 or raw > std.math.maxInt(u32)) return null;

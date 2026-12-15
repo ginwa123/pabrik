@@ -95,22 +95,26 @@ fn setupDb() !TestCtx {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
     try Migration116.up(&db, testing.allocator);
 
     // Seed: configured kanban + 1 knowledge row.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'kanban', 'My Board')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type) VALUES ('ws_item_1', 'ws_item_1', 'kanban')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_1', 'ws_item_1', '/tmp/a.md', '', 0)",
         &[_][]const u8{},
     );
@@ -123,7 +127,8 @@ fn countKnowledge(
     allocator: std.mem.Allocator,
     kanban_id: []const u8,
 ) !u32 {
-    var q = try db.query(allocator,
+    var q = try db.query(
+        allocator,
         "SELECT COUNT(*) FROM agent_config_knowledge WHERE config_id = ?",
         &[_][]const u8{kanban_id},
     );

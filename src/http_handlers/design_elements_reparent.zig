@@ -253,10 +253,8 @@ fn setupReparentHandlerDbAndItem() !struct {
     const tmpdir_path = try testing_reparent_handler.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_design_reparent_batch_handler";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
 
@@ -294,8 +292,14 @@ test "useCase reparent 3 elements into a group and returns updated rows in input
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 200, .width = 400, .height = 300,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 200,
+        .width = 400,
+        .height = 300,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group_id);
 
@@ -304,8 +308,14 @@ test "useCase reparent 3 elements into a group and returns updated rows in input
         .name = "a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 110, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 110,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a_id);
     const b_id = try design_model.addElement(alloc, &ctx.db, ctx.threaded.io(), .{
@@ -313,8 +323,14 @@ test "useCase reparent 3 elements into a group and returns updated rows in input
         .name = "b",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 200, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 200,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(b_id);
     const c_id = try design_model.addElement(alloc, &ctx.db, ctx.threaded.io(), .{
@@ -322,8 +338,14 @@ test "useCase reparent 3 elements into a group and returns updated rows in input
         .name = "c",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 300, .y = 220, .width = 80, .height = 30,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 300,
+        .y = 220,
+        .width = 80,
+        .height = 30,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(c_id);
 
@@ -369,7 +391,7 @@ test "useCase returns BadReparent when the batch contains a cycle" {
         \\   ('g_c', ?, 'c', '', 0, 0, 100, 100, 0, 0,
         \\    'frame', 0.0, '', '', 0, 0, 1.0,
         \\    '', '', '', 'g_b', datetime('now'), datetime('now'))
-    , &.{ctx.page_id, ctx.page_id, ctx.page_id});
+    , &.{ ctx.page_id, ctx.page_id, ctx.page_id });
 
     const ids = [_][]const u8{ "g_c", "g_a" };
     const result = useCase(alloc, &ctx.db, .{
@@ -420,8 +442,14 @@ test "useCase returns CrossPageIds when any element is on a different page" {
         .name = "leaf1",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf1);
 
@@ -430,8 +458,14 @@ test "useCase returns CrossPageIds when any element is on a different page" {
         .name = "leaf2",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(leaf2);
 
@@ -440,8 +474,14 @@ test "useCase returns CrossPageIds when any element is on a different page" {
         .name = "group",
         .elem_type = .frame,
         .html = "<div></div>",
-        .x = 100, .y = 100, .width = 100, .height = 100,
-        .fill = "#ffffff", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 100,
+        .y = 100,
+        .width = 100,
+        .height = 100,
+        .fill = "#ffffff",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(group);
 
@@ -468,8 +508,14 @@ test "useCase returns BadNewParentId when the new parent is a leaf" {
         .name = "a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a);
     const b = try design_model.addElement(alloc, &ctx.db, ctx.threaded.io(), .{
@@ -477,8 +523,14 @@ test "useCase returns BadNewParentId when the new parent is a leaf" {
         .name = "b",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 60, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 60,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(b);
 
@@ -523,8 +575,14 @@ test "useCase returns BadElementId when an element id does not exist" {
         .name = "a",
         .elem_type = .rectangle,
         .html = "<div></div>",
-        .x = 0, .y = 0, .width = 50, .height = 50,
-        .fill = "#000000", .rotation = 0.0, .corner_radius = 0, .opacity = 1.0,
+        .x = 0,
+        .y = 0,
+        .width = 50,
+        .height = 50,
+        .fill = "#000000",
+        .rotation = 0.0,
+        .corner_radius = 0,
+        .opacity = 1.0,
     });
     defer alloc.free(a);
 

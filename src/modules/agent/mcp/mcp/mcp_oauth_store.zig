@@ -492,7 +492,7 @@ pub fn nowSeconds() i64 {
 const testing = std.testing;
 const test_db = pabrikcore.test_db;
 
-const test_sealing_key = [_]u8{0x2b} ** secrets_at_rest.KEY_LEN;
+const test_sealing_key: [secrets_at_rest.KEY_LEN]u8 = @splat(0x2b);
 
 const TestCtx = struct {
     db: database.Db = .{},

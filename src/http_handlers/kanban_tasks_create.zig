@@ -155,10 +155,7 @@ pub fn kanbanTasksCreateHandler(
             error.InvalidVideoUrls => 400,
             error.VideoUrlsTooLarge => 413,
             error.CwdTooLong, error.CwdNotAbsolute, error.CwdContainsControlChar => 400,
-            error.DependencySelfReference,
-            error.DependencyNotInItem,
-            error.DependencyCycle,
-            error.DependencyCountExceeded => 400,
+            error.DependencySelfReference, error.DependencyNotInItem, error.DependencyCycle, error.DependencyCountExceeded => 400,
             error.StandardTaskCreateFailed => 500,
             error.OutOfMemory, error.Canceled => 500,
             else => 500, // catch-all for the memory variants that shouldn't fire here

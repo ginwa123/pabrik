@@ -16,10 +16,8 @@ pub const OnEventInputWorkers = struct {
     event_bus: *event_bus_mod.EventBus,
 };
 
-
 /// Send worker events to all subscribed clients via SSE Broadcasts worker list updates (created, updated, deleted) SSE event name (the value of `event:` in the …
 pub fn onEventSendWorkers(allocator: std.mem.Allocator, input: OnEventInputWorkers) !void {
-
     const event_bus = input.event_bus;
 
     // Build the payload with action and all worker columns

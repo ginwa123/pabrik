@@ -57,8 +57,7 @@ fn useCase(
     }
 
     // Step 2: confirm both items are kanbans in the DB.
-    const target_opt = llm_history.getWorkspaceItem(allocator, db, input.item_id)
-        catch return error.DatabaseError;
+    const target_opt = llm_history.getWorkspaceItem(allocator, db, input.item_id) catch return error.DatabaseError;
     defer if (target_opt) |t| {
         // WorkspaceItemInfo.deinit takes self by value, so this is a no-copy free of the duped slices inside the struct.
         t.deinit(allocator);
@@ -67,8 +66,7 @@ fn useCase(
         return error.WorkspaceItemNotFound;
     }
 
-    const source_opt = llm_history.getWorkspaceItem(allocator, db, input.source_item_id)
-        catch return error.DatabaseError;
+    const source_opt = llm_history.getWorkspaceItem(allocator, db, input.source_item_id) catch return error.DatabaseError;
     defer if (source_opt) |s| {
         s.deinit(allocator);
     };
@@ -83,9 +81,7 @@ fn useCase(
         pre_existing_ids.deinit(allocator);
     }
     if (std.mem.eql(u8, input.mode, "replace")) {
-        var q = db.query(allocator,
-            "SELECT kc.id FROM kanban_columns kc WHERE kc.workspace_item_id = ?",
-            &.{input.item_id}) catch return error.DatabaseError;
+        var q = db.query(allocator, "SELECT kc.id FROM kanban_columns kc WHERE kc.workspace_item_id = ?", &.{input.item_id}) catch return error.DatabaseError;
         defer q.deinit();
         while (q.next() catch return error.DatabaseError) |row| {
             defer row.deinit(allocator);
@@ -96,11 +92,17 @@ fn useCase(
     // Step 4: do the actual copy.
     if (std.mem.eql(u8, input.mode, "replace")) {
         kanban_model.replaceColumnsWith(
-            allocator, db, input.source_item_id, input.item_id,
+            allocator,
+            db,
+            input.source_item_id,
+            input.item_id,
         ) catch return error.DatabaseError;
     } else {
         kanban_model.appendColumnsFrom(
-            allocator, db, input.source_item_id, input.item_id,
+            allocator,
+            db,
+            input.source_item_id,
+            input.item_id,
         ) catch return error.DatabaseError;
     }
 
@@ -197,7 +199,10 @@ pub fn kanbanCopySpecHandler(
     var mode: []const u8 = "replace";
     if (req.body.len > 0) {
         const parsed = std.json.parseFromSliceLeaky(
-            CopySpecBody, allocator, req.body, .{},
+            CopySpecBody,
+            allocator,
+            req.body,
+            .{},
         ) catch {
             return res.jsonResponse(.{
                 .status_code = 400,

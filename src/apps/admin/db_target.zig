@@ -15,8 +15,8 @@ pub const Backend = enum {
     }
 
     pub fn fromText(typed: []const u8) ?Backend {
-        inline for (@typeInfo(Backend).@"enum".fields) |f| {
-            if (std.mem.eql(u8, f.name, typed)) return @field(Backend, f.name);
+        inline for (@typeInfo(Backend).@"enum".field_names) |field_name| {
+            if (std.mem.eql(u8, field_name, typed)) return @field(Backend, field_name);
         }
         return null;
     }

@@ -587,7 +587,7 @@ fn convertMcpToolsToAgentTools(
             while (prop_it.next()) |kv| {
                 const prop_name = kv.key_ptr.*;
                 const prop_val = kv.value_ptr.*;
-                    // A JSON-Schema property entry is always an object; a keyword is not an argument.
+                // A JSON-Schema property entry is always an object; a keyword is not an argument.
                 if (prop_val != .object) continue;
                 // Past the guard, `prop_val` is the property's own schema object.
                 const prop_obj = prop_val.object;
@@ -1666,7 +1666,7 @@ test "convertMcpToolsToAgentTools relays the real wire schema: property names pl
     try testing.expectEqualStrings("mcp_fokus_issue_show", result[0].function.name);
 
     const params = result[0].function.parameters;
-        // The model sends what it is shown: the declared arguments, never a JSON-Schema keyword.
+    // The model sends what it is shown: the declared arguments, never a JSON-Schema keyword.
     try testing.expectEqual(@as(usize, 2), params.properties.len);
     var saw_company = false;
     var saw_number = false;

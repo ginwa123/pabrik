@@ -3,13 +3,11 @@ const std = @import("std");
 /// App name for config directory. Matches skills.zig and agents.zig.
 pub const APP_NAME = "pabrik";
 
-
 /// Subdirectory name under the per-app config folder.
 pub const MEMORIES_DIR = "memories";
 
 /// Subdirectory name under the per-project local config folder.
 pub const LOCAL_MEMORIES_DIR = ".pabrik/memories";
-
 
 /// Concatenate `dir` and `name` into a forward-slash path and return it.
 fn joinPath(allocator: std.mem.Allocator, dir: []const u8, name: []const u8) ![]u8 {
@@ -561,7 +559,6 @@ pub fn localMemoryExists(
     return true;
 }
 
-
 // Helper: substring check
 fn contains(haystack: []const u8, needle: []const u8) bool {
     return std.mem.indexOf(u8, haystack, needle) != null;
@@ -859,17 +856,17 @@ fn setupMemoryHomeEnv(alloc: std.mem.Allocator, io: std.Io, scratch_name: []cons
 test "isValidMemoryName rejects empty, whitespace, no .md, slashes, parent ref" {
     // Reject cases
     const reject = &[_][]const u8{
-        "",                  // empty
-        "   ",               // whitespace only
-        "\t\r\n",            // other whitespace
-        "foo",               // no .md
-        "foo.txt",           // wrong extension
-        "foo.MD",            // case-sensitive — only lowercase .md is OK
-        "path/to.md",        // forward slash
-        "path\\to.md",       // backslash
-        "..",                // bare parent ref
-        "../escape.md",      // starts with parent ref
-        "subdir/../foo.md",  // contains parent ref anywhere
+        "", // empty
+        "   ", // whitespace only
+        "\t\r\n", // other whitespace
+        "foo", // no .md
+        "foo.txt", // wrong extension
+        "foo.MD", // case-sensitive — only lowercase .md is OK
+        "path/to.md", // forward slash
+        "path\\to.md", // backslash
+        "..", // bare parent ref
+        "../escape.md", // starts with parent ref
+        "subdir/../foo.md", // contains parent ref anywhere
     };
     for (reject) |name| {
         try std.testing.expect(!isValidMemoryName(name));
@@ -885,7 +882,7 @@ test "isValidMemoryName accepts simple, hyphenated, and dotted .md names" {
         "with.dots.in.name.md", // dots are OK; only ".." is rejected
         "a.md",
         "x-y-z.md",
-        "  trimmed.md  ",      // leading/trailing whitespace is trimmed
+        "  trimmed.md  ", // leading/trailing whitespace is trimmed
     };
     for (accept) |name| {
         try std.testing.expect(isValidMemoryName(name));

@@ -41,7 +41,7 @@ pub fn gitStageHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest, res
     var start: usize = 0;
     while (start < files_param.len) {
         const end = std.mem.indexOfScalar(u8, files_param[start..], ',') orelse files_param.len;
-        const file = std.mem.trim(u8, files_param[start..start + end], " ");
+        const file = std.mem.trim(u8, files_param[start .. start + end], " ");
         if (file.len > 0) {
             files.append(allocator, file) catch {};
         }
@@ -109,7 +109,7 @@ pub fn gitUnstageHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest, r
     var start: usize = 0;
     while (start < files_param.len) {
         const end = std.mem.indexOfScalar(u8, files_param[start..], ',') orelse files_param.len;
-        const file = std.mem.trim(u8, files_param[start..start + end], " ");
+        const file = std.mem.trim(u8, files_param[start .. start + end], " ");
         if (file.len > 0) {
             files.append(allocator, file) catch {};
         }

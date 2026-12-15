@@ -12,7 +12,7 @@ pub fn getDbPath(allocator: std.mem.Allocator, io: std.Io, environment: *std.pro
     });
     defer allocator.free(db_path);
 
-    return try allocator.dupeZ(u8, db_path);
+    return try allocator.dupeSentinel(u8, db_path, 0);
 }
 
 /// Resolve `~/.config/pabrik`, creating it if it does not yet exist.
@@ -53,5 +53,5 @@ pub fn getConfigDir(allocator: std.mem.Allocator, io: std.Io, environment: *std.
         return err;
     };
 
-    return try allocator.dupeZ(u8, config_dir);
+    return try allocator.dupeSentinel(u8, config_dir, 0);
 }

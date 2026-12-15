@@ -1,5 +1,6 @@
 const model_catalog = @import("model_catalog.zig");
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 /// The tail of the upsert of a session skill row (see `dialect.upsert_verb`).
 const UPSERT_SESSION_SKILL_TAIL: []const u8 = if (dialect.is_postgres)
     " ON CONFLICT (session_id, skill_name) DO UPDATE SET " ++
@@ -77,7 +78,7 @@ pub const SessionInfo = struct {
 /// Sort specification for session list
 pub const SessionSortField = enum { created_at, session_name, agent, updated_at };
 pub fn enumFromString(comptime T: type, s: []const u8) !T {
-    inline for (@typeInfo(T).@"enum".fields) |field| {
+    inline for (compat.enumFields(T)) |field| {
         if (std.mem.eql(u8, s, field.name)) {
             return @enumFromInt(field.value);
         }
@@ -3721,14 +3722,14 @@ const MESSAGE_ROW_INSERT =
 
 fn rowFromValues(allocator: std.mem.Allocator, v: []const []const u8) !MessageRow {
     var out: MessageRow = undefined;
-    inline for (std.meta.fields(MessageRow), 0..) |f, i| {
+    inline for (compat.structFields(MessageRow), 0..) |f, i| {
         @field(out, f.name) = try allocator.dupe(u8, v[i]);
     }
     return out;
 }
 
 pub fn freeMessageRow(allocator: std.mem.Allocator, row: *const MessageRow) void {
-    inline for (std.meta.fields(MessageRow)) |f| allocator.free(@field(row.*, f.name));
+    inline for (compat.structFields(MessageRow)) |f| allocator.free(@field(row.*, f.name));
 }
 
 /// Read one row in full. `null` when the id is unknown.
@@ -3763,7 +3764,7 @@ pub fn restoreMessage(allocator: std.mem.Allocator, db: *database.Db, row: Messa
         return error.AlreadyExists;
     }
     var argv: [36][]const u8 = undefined;
-    inline for (std.meta.fields(MessageRow), 0..) |f, i| argv[i] = @field(row, f.name);
+    inline for (compat.structFields(MessageRow), 0..) |f, i| argv[i] = @field(row, f.name);
     db.exec(allocator, MESSAGE_ROW_INSERT, &argv) catch return error.QueryFailed;
 }
 

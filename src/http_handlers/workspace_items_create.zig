@@ -72,7 +72,8 @@ fn useCase(
     const item_id = generateItemId(allocator, io) catch return error.OutOfMemory;
 
     // Insert with timestamps, item_type, name, path, AND a fresh `position` value.
-    sqlite_db.exec(allocator,
+    sqlite_db.exec(
+        allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, COALESCE((SELECT MAX(position) FROM workspace_items WHERE workspace_id = ?), -1) + 1, datetime('now'), datetime('now'))",
         &[_][]const u8{ item_id, workspace_id, item_type, name, path, workspace_id },
     ) catch return error.DatabaseError;
@@ -100,10 +101,7 @@ pub fn workspaceItemsCreateHandler(ctx: gserverz.HttpContext, req: gserverz.Http
 
     const result = useCase(allocator, sqlite_db, ctx.io, workspace_id, req.body) catch |err| {
         const status: u16 = switch (err) {
-            error.InvalidJson, error.MissingBody,
-            error.MissingName, error.NameNotString,
-            error.EmptyName,
-            error.MissingPath, error.PathNotString, error.InvalidPath => 400,
+            error.InvalidJson, error.MissingBody, error.MissingName, error.NameNotString, error.EmptyName, error.MissingPath, error.PathNotString, error.InvalidPath => 400,
             error.DatabaseError, error.OutOfMemory => 500,
         };
         const message: []const u8 = switch (err) {

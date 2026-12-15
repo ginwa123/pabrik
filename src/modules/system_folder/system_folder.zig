@@ -30,41 +30,41 @@ pub const SystemFolder = struct {
     pub fn getRelativePathFromHome(allocator: std.mem.Allocator, full_path: []const u8, home: []const u8) SystemFolderError![]u8 {
         // Normalize home path (remove trailing slash or backslash).
         const normalized_home = if (home.len > 0 and (home[home.len - 1] == '/' or home[home.len - 1] == '\\'))
-            home[0..home.len - 1]
+            home[0 .. home.len - 1]
         else
             home;
 
         // Normalize full_path to remove trailing slash/backslash (but keep filesystem roots like `/`, `C:\`, `C:/` intact).
         const normalized_path = if (full_path.len > 1 and (full_path[full_path.len - 1] == '/' or full_path[full_path.len - 1] == '\\'))
-            full_path[0..full_path.len - 1]
+            full_path[0 .. full_path.len - 1]
         else
             full_path;
-        
+
         // Check if full_path starts with home
         if (!std.mem.startsWith(u8, normalized_path, normalized_home)) {
             // Path doesn't start with home, return absolute path unchanged
             return allocator.dupe(u8, full_path);
         }
-        
+
         // Check if path equals home exactly
         const after_home = normalized_path[normalized_home.len..];
-        
+
         if (after_home.len == 0) {
             // Path equals home exactly
             return allocator.dupe(u8, "/");
         }
-        
+
         // Remove leading slash/backslash from the remainder (Windows remainder looks like `\Documents` when home is `C:\Users\ginwa`).
         const remainder = if (after_home.len > 0 and (after_home[0] == '/' or after_home[0] == '\\'))
             after_home[1..]
         else
             after_home;
-        
+
         // Build result with leading slash
         const result = try std.fmt.allocPrint(allocator, "/{s}", .{remainder});
         return result;
     }
-    
+
     /// Get home directory from environment On POSIX the canonical var is `HOME`.
     pub fn getHomeDirectory(allocator: std.mem.Allocator, environment: ?*const std.process.Environ.Map) SystemFolderError![]u8 {
         const env = environment orelse return SystemFolderError.HomeNotFound;
@@ -89,12 +89,12 @@ pub const SystemFolder = struct {
         }
         return SystemFolderError.HomeNotFound;
     }
-    
+
     /// Get the current working directory
     pub fn getCurrentWorkingDirectory(allocator: std.mem.Allocator) ![]u8 {
         return std.process.getCwdAlloc(allocator);
     }
-    
+
     /// Get relative path from home for current working directory
     pub fn getCwdRelativeToHome(allocator: std.mem.Allocator, environment: ?*const std.process.Environ.Map) SystemFolderError![]u8 {
         const home = try getHomeDirectory(allocator, environment);
@@ -810,15 +810,15 @@ pub const SystemFolder = struct {
 
         // Don't go above home.
         const norm_dir = if (dir_path.len > 1 and dir_path[dir_path.len - 1] == '\\')
-            dir_path[0..dir_path.len - 1]
+            dir_path[0 .. dir_path.len - 1]
         else if (builtin.os.tag == .windows and dir_path.len > 1 and dir_path[dir_path.len - 1] == '/')
-            dir_path[0..dir_path.len - 1]
+            dir_path[0 .. dir_path.len - 1]
         else
             dir_path;
         const norm_home = if (home.len > 1 and home[home.len - 1] == '\\')
-            home[0..home.len - 1]
+            home[0 .. home.len - 1]
         else if (builtin.os.tag == .windows and home.len > 1 and home[home.len - 1] == '/')
-            home[0..home.len - 1]
+            home[0 .. home.len - 1]
         else if (home.len == 1 and (home[0] == '/' or home[0] == '\\'))
             home[0..0] // root "/" normalizes to "" so "/"+trailing variants compare equal
         else
@@ -835,7 +835,7 @@ pub const SystemFolder = struct {
         // Manual Windows-separator parent: strip one trailing separator, then cut at the last `/` or `\`.
         var stripped = dir_path;
         if (stripped.len > 1 and (stripped[stripped.len - 1] == '/' or stripped[stripped.len - 1] == '\\')) {
-            stripped = stripped[0..stripped.len - 1];
+            stripped = stripped[0 .. stripped.len - 1];
         }
         const last_sep: ?usize = blk: {
             const b = std.mem.lastIndexOfScalar(u8, stripped, '\\');

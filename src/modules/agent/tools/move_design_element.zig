@@ -169,8 +169,10 @@ pub fn executeMoveDesignElementToString(
                 else => try errorJSONOwned(allocator, try std.fmt.allocPrint(allocator, "DB: moveElementsWithDescendantsBatch failed: {s}", .{@errorName(err)})),
             };
         };
-        defer allocator.free(updated);
-        for (updated) |e| design_model.freeElement(allocator, e);
+        defer {
+            for (updated) |e| design_model.freeElement(allocator, e);
+            allocator.free(updated);
+        }
 
         return try renderSuccessJSON(allocator, updated);
     }
@@ -225,7 +227,6 @@ fn renderSuccessJSON(
 }
 
 const testing = std.testing;
-
 
 fn setupDbAndItem() !struct {
     db: database.Db,
@@ -655,4 +656,3 @@ pub fn execMoveDesignElement(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExec
     const output = try wrapToolOutput(ctx.allocator, "move_design_element", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

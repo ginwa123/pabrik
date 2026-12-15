@@ -118,7 +118,7 @@ pub fn writeStateFile(
     @memcpy(path_buf[0..path.len], path);
     @memcpy(path_buf[path.len..][0..4], ".tmp");
     path_buf[path.len + 4] = 0;
-    const tmp_path: []const u8 = path_buf[0..path.len + 4];
+    const tmp_path: []const u8 = path_buf[0 .. path.len + 4];
 
     // mkdir -p the parent directory of the state file (POSIX only; on Windows, %LOCALAPPDATA% always exists).
     if (builtin.os.tag != .windows) {
@@ -216,7 +216,7 @@ test "writeStateFile round-trips a State" {
     defer allocator.free(path);
     @memcpy(path[0..tmp_dir_path.len], tmp_dir_path);
     path[tmp_dir_path.len] = '/';
-    @memcpy(path[tmp_dir_path.len + 1..], "state.json");
+    @memcpy(path[tmp_dir_path.len + 1 ..], "state.json");
 
     const original: State = .{
         .pid = 12345,
@@ -261,7 +261,7 @@ test "writeStateFile does mkdir-p into a fresh nested dir" {
     defer allocator.free(path);
     @memcpy(path[0..tmp_dir_path.len], tmp_dir_path);
     path[tmp_dir_path.len] = '/';
-    @memcpy(path[tmp_dir_path.len + 1..], leaf);
+    @memcpy(path[tmp_dir_path.len + 1 ..], leaf);
 
     const original: State = .{
         .pid = 99,
@@ -292,7 +292,7 @@ test "freeState is a no-op on slices (does not double-free)" {
     defer allocator.free(path);
     @memcpy(path[0..tmp_dir_path.len], tmp_dir_path);
     path[tmp_dir_path.len] = '/';
-    @memcpy(path[tmp_dir_path.len + 1..], leaf);
+    @memcpy(path[tmp_dir_path.len + 1 ..], leaf);
 
     const original: State = .{
         .pid = 1,

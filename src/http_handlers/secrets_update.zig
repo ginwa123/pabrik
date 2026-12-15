@@ -1,6 +1,7 @@
 //! `PATCH /api/workspaces/:workspace_id/secrets/:secret_id`. Rotation.
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 const pabrikcore = @import("pabrikcore");
 const test_db = pabrikcore.test_db;
 const gserverz = pabrikcore.gserverz;
@@ -484,7 +485,7 @@ test "useCase: a description over the cap is refused before the credential is re
             .secret_id = "sec_a",
             .body = .{
                 .value = "ghp_never_applied",
-                .description = "a" ** (secrets_store.MAX_DESCRIPTION_LEN + 1),
+                .description = &repeat.str("a", (secrets_store.MAX_DESCRIPTION_LEN + 1)),
             },
         }),
     );

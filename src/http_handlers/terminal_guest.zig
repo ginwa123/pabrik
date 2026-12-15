@@ -73,7 +73,7 @@ pub fn validateSize(cols: ?u16, rows: ?u16) Error!Size {
 /// The daemon's own reason for a refused create (the guest's, when the refusal came from the VM).
 pub const Refusal = struct {
     pub const max = 256;
-    message: [max]u8 = [_]u8{0} ** max,
+    message: [max]u8 = @splat(0),
     len: usize = 0,
 
     pub fn text(self: *const Refusal) []const u8 {

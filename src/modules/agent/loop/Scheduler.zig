@@ -33,8 +33,7 @@ pub fn seedMissingNextRunAt(
     db: *database.Db,
     io: std.Io,
 ) !usize {
-    var rows = try db.query(allocator,
-        "SELECT id, schedule FROM workspace_routines WHERE enabled = 1 AND schedule != '' AND next_run_at IS NULL", &.{});
+    var rows = try db.query(allocator, "SELECT id, schedule FROM workspace_routines WHERE enabled = 1 AND schedule != '' AND next_run_at IS NULL", &.{});
     defer rows.deinit();
 
     const now_ns: i128 = @intCast(std.Io.Timestamp.now(io, .real).nanoseconds);
@@ -71,9 +70,7 @@ pub fn seedMissingNextRunAt(
     }
 
     for (to_update.items) |item| {
-        _ = try db.exec(allocator,
-            "UPDATE workspace_routines SET next_run_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            &.{ item.next_sqlite, item.id });
+        _ = try db.exec(allocator, "UPDATE workspace_routines SET next_run_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", &.{ item.next_sqlite, item.id });
     }
     return to_update.items.len;
 }
@@ -195,9 +192,7 @@ fn scalarText(alloc: std.mem.Allocator, db: *database.Db, sql: []const u8, args:
 }
 
 fn insertParentItem(db: *database.Db, alloc: std.mem.Allocator, id: []const u8) !void {
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES (?, 'ws1', 'routine')",
-        &.{id});
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES (?, 'ws1', 'routine')", &.{id});
 }
 
 // ─── Test 1: resetStuckRunning ────────────────────────────────────────────
@@ -218,18 +213,14 @@ test "Scheduler.resetStuckRunning marks running rows as failed" {
         .next_run_at = "2099-01-01 00:00:00",
     });
     // Simulate a crashed previous process: routine is stuck in 'running'.
-    try ctx.db.exec(alloc,
-        "UPDATE workspace_routines SET last_status = 'running' WHERE id = 'item_1'",
-        &.{});
+    try ctx.db.exec(alloc, "UPDATE workspace_routines SET last_status = 'running' WHERE id = 'item_1'", &.{});
 
     const reset = try resetStuckRunning(alloc, &ctx.db);
     try testing.expectEqual(@as(usize, 1), reset);
 
-    const status = try scalarText(alloc, &ctx.db,
-        "SELECT last_status FROM workspace_routines WHERE id = 'item_1'", &.{});
+    const status = try scalarText(alloc, &ctx.db, "SELECT last_status FROM workspace_routines WHERE id = 'item_1'", &.{});
     defer if (status) |s| alloc.free(s);
-    const err_msg = try scalarText(alloc, &ctx.db,
-        "SELECT last_error FROM workspace_routines WHERE id = 'item_1'", &.{});
+    const err_msg = try scalarText(alloc, &ctx.db, "SELECT last_error FROM workspace_routines WHERE id = 'item_1'", &.{});
     defer if (err_msg) |s| alloc.free(s);
 
     try testing.expect(status != null);
@@ -259,8 +250,7 @@ test "Scheduler.seedMissingNextRunAt gives a scheduled routine its first next_ru
     const seeded = try seedMissingNextRunAt(alloc, &ctx.db, ctx.threaded.io());
     try testing.expectEqual(@as(usize, 1), seeded);
 
-    const next = try scalarText(alloc, &ctx.db,
-        "SELECT next_run_at FROM workspace_routines WHERE id = 'item_1'", &.{});
+    const next = try scalarText(alloc, &ctx.db, "SELECT next_run_at FROM workspace_routines WHERE id = 'item_1'", &.{});
     defer if (next) |s| alloc.free(s);
 
     try testing.expect(next != null);
@@ -286,8 +276,7 @@ test "Scheduler.seedMissingNextRunAt keeps an overdue routine due so the missed 
     const seeded = try seedMissingNextRunAt(alloc, &ctx.db, ctx.threaded.io());
     try testing.expectEqual(@as(usize, 0), seeded);
 
-    const next = try scalarText(alloc, &ctx.db,
-        "SELECT next_run_at FROM workspace_routines WHERE id = 'item_1'", &.{});
+    const next = try scalarText(alloc, &ctx.db, "SELECT next_run_at FROM workspace_routines WHERE id = 'item_1'", &.{});
     defer if (next) |s| alloc.free(s);
 
     try testing.expectEqualStrings("2000-01-01 00:00:00", next.?);

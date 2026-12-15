@@ -1,6 +1,7 @@
 //! Storage layer for workspace-scoped secrets.
 
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 const test_db = @import("pabrikcore").test_db;
 const sqlite = @import("pabrikcore").sqlite;
 const database = @import("pabrikcore").database;
@@ -653,7 +654,7 @@ test "createSecret rejects a name the placeholder grammar cannot express" {
     }
 
     // 64 is the cap; 65 is not a name.
-    const too_long = "a" ** (MAX_NAME_LEN + 1);
+    const too_long = &repeat.str("a", (MAX_NAME_LEN + 1));
     try testing.expectError(error.InvalidName, createSecret(alloc, &ctx.db, .{
         .workspace_id = "ws_1",
         .name = too_long,
@@ -661,11 +662,11 @@ test "createSecret rejects a name the placeholder grammar cannot express" {
     }));
     try testing.expectError(error.ValueRequired, createSecret(alloc, &ctx.db, .{
         .workspace_id = "ws_1",
-        .name = "a" ** MAX_NAME_LEN,
+        .name = &repeat.str("a", MAX_NAME_LEN),
         .value = "",
     }));
 
-    const ok_name = "a" ** MAX_NAME_LEN;
+    const ok_name = &repeat.str("a", MAX_NAME_LEN);
     const row = try createSecret(alloc, &ctx.db, .{
         .workspace_id = "ws_1",
         .name = ok_name,
@@ -896,7 +897,7 @@ test "isValidName accepts the documented grammar and nothing else" {
     try testing.expect(!isValidName(""));
     try testing.expect(!isValidName("has space"));
     try testing.expect(!isValidName("emoji😀"));
-    try testing.expect(!isValidName("a" ** (MAX_NAME_LEN + 1)));
+    try testing.expect(!isValidName(&repeat.str("a", (MAX_NAME_LEN + 1))));
 }
 
 test "createSecret stores an envelope, so the raw column carries no credential" {
@@ -1114,7 +1115,7 @@ test "a description longer than the cap is refused before it reaches the databas
         .workspace_id = "ws_1",
         .name = "GH",
         .value = "v",
-        .description = "a" ** (MAX_DESCRIPTION_LEN + 1),
+        .description = &repeat.str("a", (MAX_DESCRIPTION_LEN + 1)),
     }));
 
     const names = try listSecretNames(alloc, &ctx.db, "ws_1");
@@ -1122,7 +1123,7 @@ test "a description longer than the cap is refused before it reaches the databas
     try testing.expectEqual(@as(usize, 0), names.len);
 
     // Exactly at the cap is legal, so the boundary is the cap and not one under it.
-    const at_cap = "b" ** MAX_DESCRIPTION_LEN;
+    const at_cap = &repeat.str("b", MAX_DESCRIPTION_LEN);
     const row = try createSecret(alloc, &ctx.db, .{
         .workspace_id = "ws_1",
         .name = "GH",
@@ -1238,7 +1239,7 @@ test "setSecretDescription is scoped and validated, and a rejected write changes
     try testing.expectError(error.DescriptionTooLong, setSecretDescription(alloc, &ctx.db, .{
         .workspace_id = "ws_1",
         .secret_id = created.id,
-        .description = "a" ** (MAX_DESCRIPTION_LEN + 1),
+        .description = &repeat.str("a", (MAX_DESCRIPTION_LEN + 1)),
     }));
     try testing.expectError(error.IdsRequired, setSecretDescription(alloc, &ctx.db, .{
         .workspace_id = "ws_1",

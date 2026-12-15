@@ -122,30 +122,36 @@ fn setupDb() !TestCtx {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
     try Migration116.up(&db, testing.allocator);
 
     // Seed: configured kanban + 3 prompt rows (position 0, 1, 2).
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'kanban', 'My Board')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type) VALUES ('ws_item_1', 'ws_item_1', 'kanban')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_1', 'ws_item_1', 'A', 'a', 0)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_2', 'ws_item_1', 'B', 'b', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_3', 'ws_item_1', 'C', 'c', 2)",
         &[_][]const u8{},
     );
@@ -158,7 +164,8 @@ fn readPosition(
     allocator: std.mem.Allocator,
     id: []const u8,
 ) !i64 {
-    var q = try db.query(allocator,
+    var q = try db.query(
+        allocator,
         "SELECT position FROM agent_config_system_prompt WHERE id = ?",
         &[_][]const u8{id},
     );

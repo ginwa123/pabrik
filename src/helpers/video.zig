@@ -53,7 +53,7 @@ pub fn extractBase64VideoUrls(message: []const u8, allocator: std.mem.Allocator)
             }
         }
 
-        const full_url = message[data_start..data_start_pos + end_idx];
+        const full_url = message[data_start .. data_start_pos + end_idx];
         const url_copy = try allocator.dupe(u8, full_url);
         errdefer allocator.free(url_copy);
 

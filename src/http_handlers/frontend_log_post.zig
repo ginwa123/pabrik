@@ -201,36 +201,36 @@ pub fn frontendLogPostHandler(
     // Run the use case once per event.
     for (parsed.events) |event| {
         useCase(allocator, di.db, event) catch |err| {
-        const status: u16 = switch (err) {
-            error.ServerNotInitialized => 500,
-            error.IdAllocationFailed => 500,
-            error.MissingLevel => 400,
-            error.InvalidLevel => 400,
-            error.MissingKind => 400,
-            error.InvalidKind => 400,
-            error.MissingMessage => 400,
-            error.DedupQueryFailed => 500,
-            error.PersistFailed => 500,
+            const status: u16 = switch (err) {
+                error.ServerNotInitialized => 500,
+                error.IdAllocationFailed => 500,
+                error.MissingLevel => 400,
+                error.InvalidLevel => 400,
+                error.MissingKind => 400,
+                error.InvalidKind => 400,
+                error.MissingMessage => 400,
+                error.DedupQueryFailed => 500,
+                error.PersistFailed => 500,
+            };
+            const message: []const u8 = switch (err) {
+                error.ServerNotInitialized => "Server not initialized",
+                error.IdAllocationFailed => "Failed to generate log id",
+                // Validation messages use a canonical shape the frontend parses: "missing required field: X" for an absent field, "X must be one of ..." for present-but-wrong.
+                error.MissingLevel => "missing required field: level",
+                error.InvalidLevel => "level must be one of error, warn, info, debug",
+                error.MissingKind => "missing required field: kind",
+                error.InvalidKind => "kind must be one of window_error, unhandled_rejection, console_error, console_warn",
+                error.MissingMessage => "missing required field: message",
+                error.DedupQueryFailed => "Failed to dedup log",
+                error.PersistFailed => "Failed to persist log",
+            };
+            // Use `std.log.warn` (NOT `std.log.err`) so this handler's error-path doesn't trigger `log_err_count > 0` in `zig build test`.
+            std.log.warn("frontend_log_post: {s}", .{message});
+            return res.jsonResponse(.{
+                .status_code = status,
+                .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = message }),
+            });
         };
-        const message: []const u8 = switch (err) {
-            error.ServerNotInitialized => "Server not initialized",
-            error.IdAllocationFailed => "Failed to generate log id",
-            // Validation messages use a canonical shape the frontend parses: "missing required field: X" for an absent field, "X must be one of ..." for present-but-wrong.
-            error.MissingLevel => "missing required field: level",
-            error.InvalidLevel => "level must be one of error, warn, info, debug",
-            error.MissingKind => "missing required field: kind",
-            error.InvalidKind => "kind must be one of window_error, unhandled_rejection, console_error, console_warn",
-            error.MissingMessage => "missing required field: message",
-            error.DedupQueryFailed => "Failed to dedup log",
-            error.PersistFailed => "Failed to persist log",
-        };
-        // Use `std.log.warn` (NOT `std.log.err`) so this handler's error-path doesn't trigger `log_err_count > 0` in `zig build test`.
-        std.log.warn("frontend_log_post: {s}", .{message});
-        return res.jsonResponse(.{
-            .status_code = status,
-            .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = message }),
-        });
-    };
     }
 
     // 204 No Content — empty body.
@@ -286,7 +286,6 @@ fn microsecondsNow() i64 {
 const testing = std.testing;
 
 // Behavioural SQL dedup tests (Task 2.3) These exercise the SAME SQL the use-case runs against an in-memory SQLite DB with the logs table loaded.
-
 
 /// Open a fresh in-memory sqlite DB with the `logs` table loaded.
 fn setupDbWithLogs() !struct {

@@ -1,6 +1,7 @@
 //! `document_markdown` — the agent tool that WRITES its own workspace's document store (Migration 098).
 
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 const schemas = @import("schemas.zig");
 const AgentTool = schemas.AgentTool;
 const pabrikcore = @import("pabrikcore");
@@ -1063,7 +1064,7 @@ test "schema contract: the tool the model sees takes no workspace_id" {
 }
 
 test "schema contract: the input struct has no workspace_id slot to fill" {
-    const fields = @typeInfo(DocumentMarkdownInput).@"struct".fields;
+    const fields = compat.structFields(DocumentMarkdownInput);
     inline for (fields) |f| {
         try testing.expect(!std.mem.eql(u8, f.name, "workspace_id"));
     }

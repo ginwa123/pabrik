@@ -114,9 +114,7 @@ test "deleteWorker only removes the matching row, not other rows" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO worker (id, session_id) VALUES ('w1', 's1'), ('w2', 's2'), ('w3', 's3')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO worker (id, session_id) VALUES ('w1', 's1'), ('w2', 's2'), ('w3', 's3')", &.{});
 
     try deleteWorker(.{
         .allocator = testing.allocator,
@@ -184,9 +182,7 @@ test "deleteWorker with a matching run_token removes the row" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO worker (id, session_id, run_token) VALUES ('s1', 's1', 'run-a')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO worker (id, session_id, run_token) VALUES ('s1', 's1', 'run-a')", &.{});
 
     try deleteWorker(.{
         .allocator = testing.allocator,
@@ -210,9 +206,7 @@ test "deleteWorker with a stale run_token leaves the row a newer run owns" {
     var s = try setupDb();
     defer s.db.deinit();
     defer s.threaded.deinit();
-    try s.db.exec(testing.allocator,
-        "INSERT INTO worker (id, session_id, run_token) VALUES ('s1', 's1', 'run-b')",
-        &.{});
+    try s.db.exec(testing.allocator, "INSERT INTO worker (id, session_id, run_token) VALUES ('s1', 's1', 'run-b')", &.{});
 
     try deleteWorker(.{
         .allocator = testing.allocator,

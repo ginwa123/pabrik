@@ -120,13 +120,13 @@ fn readStatus(allocator: std.mem.Allocator) ?[]u8 {
 
 /// Create the tap and print its name.
 fn createTap(plan: Plan) bool {
-    var name_buf: [16]u8 = .{0} ** 16;
+    var name_buf: [16]u8 = @splat(0);
     @memcpy(name_buf[0..plan.tap.len], plan.tap);
     const rc = linux.open(tun_device, .{ .ACCMODE = .RDWR }, 0);
     if (linux.errno(rc) != .SUCCESS) return false;
     const fd: linux.fd_t = @intCast(rc);
     defer _ = linux.close(fd);
-    var req: [40]u8 = .{0} ** 40;
+    var req: [40]u8 = @splat(0);
     @memcpy(req[0..name_buf.len], &name_buf);
     const flags: u16 = iff_tap | iff_no_pi;
     req[16] = @truncate(flags);

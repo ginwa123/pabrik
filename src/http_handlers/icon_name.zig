@@ -1,6 +1,7 @@
 //! The one rule for a row's glyph name, shared by every handler that accepts one: 1-64 lowercase letters, digits or hyphens — the shape of an `ICON_PATHS` key.
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 
 pub fn isValidIconName(name: []const u8) bool {
     if (name.len == 0 or name.len > 64) return false;
@@ -20,7 +21,7 @@ test "isValidIconName accepts every shape the registry uses" {
 }
 
 test "isValidIconName rejects what could never be a registry key" {
-    for ([_][]const u8{ "", "Folder", "folder_open", "folder open", "folder!", "a" ** 65 }) |name| {
+    for ([_][]const u8{ "", "Folder", "folder_open", "folder open", "folder!", &repeat.str("a", 65) }) |name| {
         try testing.expect(!isValidIconName(name));
     }
 }

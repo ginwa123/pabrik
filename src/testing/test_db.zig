@@ -69,7 +69,7 @@ fn quietBaseConninfo() !?[:0]const u8 {
 
 fn pidAlive(pid: []const u8) bool {
     var buf: [64]u8 = undefined;
-    const path = std.fmt.bufPrintZ(&buf, "/proc/{s}", .{pid}) catch return true;
+    const path = std.fmt.bufPrintSentinel(&buf, "/proc/{s}", .{pid}, 0) catch return true;
     return std.c.access(path.ptr, 0) == 0;
 }
 

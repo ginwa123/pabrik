@@ -135,15 +135,11 @@ pub fn addColumn(
 
     // SQLiteBackend.exec binds `arg.len == 0` as SQL NULL (see `ruangsql src/sqlite/Sqlite.zig (github.com/ginwa123/ruangsql):73-74`).
     if (description.len == 0) {
-        try db.exec(allocator,
-            "INSERT INTO kanban_columns (id, workspace_item_id, name, position) " ++
-            "VALUES (?, ?, ?, ?)",
-            &.{ id, workspace_item_id, name, pos_str });
+        try db.exec(allocator, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) " ++
+            "VALUES (?, ?, ?, ?)", &.{ id, workspace_item_id, name, pos_str });
     } else {
-        try db.exec(allocator,
-            "INSERT INTO kanban_columns (id, workspace_item_id, name, description, position) " ++
-            "VALUES (?, ?, ?, ?, ?)",
-            &.{ id, workspace_item_id, name, description, pos_str });
+        try db.exec(allocator, "INSERT INTO kanban_columns (id, workspace_item_id, name, description, position) " ++
+            "VALUES (?, ?, ?, ?, ?)", &.{ id, workspace_item_id, name, description, pos_str });
     }
     return allocator.dupe(u8, id);
 }
@@ -180,20 +176,14 @@ pub fn updateColumn(
 ) !void {
     _ = workspace_item_id;
     if (name) |n| {
-        try db.exec(allocator,
-            "UPDATE kanban_columns SET name = ? WHERE id = ?",
-            &.{ n, column_id });
+        try db.exec(allocator, "UPDATE kanban_columns SET name = ? WHERE id = ?", &.{ n, column_id });
     }
     // Three distinct states for `description`: null → don't change (field absent from PATCH body) "" → clear (user explicitly sent empty string) non-empty → …
     if (description) |d| {
         if (d.len > 0) {
-            try db.exec(allocator,
-                "UPDATE kanban_columns SET description = ? WHERE id = ?",
-                &.{ d, column_id });
+            try db.exec(allocator, "UPDATE kanban_columns SET description = ? WHERE id = ?", &.{ d, column_id });
         } else {
-            try db.exec(allocator,
-                "UPDATE kanban_columns SET description = '' WHERE id = ?",
-                &.{column_id});
+            try db.exec(allocator, "UPDATE kanban_columns SET description = '' WHERE id = ?", &.{column_id});
         }
     }
 }
@@ -205,8 +195,7 @@ pub fn setColumnIsDone(
     column_id: []const u8,
     is_done: bool,
 ) !void {
-    try db.exec(allocator,
-        "UPDATE kanban_columns SET is_done = ? WHERE id = ?",
+    try db.exec(allocator, "UPDATE kanban_columns SET is_done = ? WHERE id = ?",
         // Bind the literal "1"/"0" string, never "" — the backend binds an empty slice as SQL NULL.
         &.{ if (is_done) "1" else "0", column_id });
 }
@@ -219,9 +208,7 @@ pub fn deleteColumn(
     column_id: []const u8,
 ) !void {
     _ = workspace_item_id;
-    try db.exec(allocator,
-        "DELETE FROM kanban_columns WHERE id = ?",
-        &.{column_id});
+    try db.exec(allocator, "DELETE FROM kanban_columns WHERE id = ?", &.{column_id});
 }
 
 /// Replace the target kanban's columns with copies of the source kanban's columns.
@@ -347,9 +334,7 @@ pub fn reorderColumn(
     defer allocator.free(new_pos_str);
 
     // Step 1: park the moved column at the sentinel.
-    try db.exec(allocator,
-        "UPDATE kanban_columns SET position = ? WHERE id = ?",
-        &.{ sentinel_str, column_id });
+    try db.exec(allocator, "UPDATE kanban_columns SET position = ? WHERE id = ?", &.{ sentinel_str, column_id });
 
     // Step 2: compact the OTHER columns (everyone except the parked one) into 0..N-2 by current position order.
     try db.exec(allocator,
@@ -372,9 +357,7 @@ pub fn reorderColumn(
     , &.{ workspace_item_id, column_id, new_pos_str });
 
     // Step 4: place the moved column at new_position.
-    try db.exec(allocator,
-        "UPDATE kanban_columns SET position = ? WHERE id = ?",
-        &.{ new_pos_str, column_id });
+    try db.exec(allocator, "UPDATE kanban_columns SET position = ? WHERE id = ?", &.{ new_pos_str, column_id });
 }
 
 /// Move a task from its current column to `target_column_id` at `target_position`.
@@ -390,9 +373,7 @@ pub fn moveTask(
 
     // Step 1: read the current column for the task (needed to renumber the source column after the move).
     const current_col_id = blk: {
-        var q = try db.query(allocator,
-            "SELECT COALESCE(CAST(k.kanban_column_id AS TEXT), '') FROM kanban k WHERE k.workspace_item_task_id = ?",
-            &.{task_id});
+        var q = try db.query(allocator, "SELECT COALESCE(CAST(k.kanban_column_id AS TEXT), '') FROM kanban k WHERE k.workspace_item_task_id = ?", &.{task_id});
         defer q.deinit();
         const row = (try q.next()) orelse return error.TaskNotFound;
         defer row.deinit(allocator);
@@ -404,9 +385,7 @@ pub fn moveTask(
     defer allocator.free(pos_str);
 
     // Step 2: move the task to the target column at the target position.
-    try db.exec(allocator,
-        dialect.upsert_verb ++ " INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES (?, ?, ?)" ++ UPSERT_KANBAN_TAIL,
-        &.{ task_id, target_column_id, pos_str });
+    try db.exec(allocator, dialect.upsert_verb ++ " INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES (?, ?, ?)" ++ UPSERT_KANBAN_TAIL, &.{ task_id, target_column_id, pos_str });
 
     // Step 3: shift other tasks in the target column that are at >= target_position.
     try db.exec(allocator,
@@ -430,7 +409,6 @@ pub fn moveTask(
     }
 }
 
-
 // ─── Dependency gate (Migration 111) ─────────────────────────────────────
 
 /// The column the task is currently in ('' when it is unassigned).
@@ -439,9 +417,7 @@ fn currentColumnId(
     db: *database.Db,
     task_id: []const u8,
 ) ![]u8 {
-    var q = try db.query(allocator,
-        "SELECT COALESCE(CAST(kanban_column_id AS TEXT), '') FROM kanban WHERE workspace_item_task_id = ?",
-        &.{task_id});
+    var q = try db.query(allocator, "SELECT COALESCE(CAST(kanban_column_id AS TEXT), '') FROM kanban WHERE workspace_item_task_id = ?", &.{task_id});
     defer q.deinit();
 
     const row = (try q.next()) orelse return allocator.dupe(u8, "");
@@ -507,11 +483,9 @@ pub fn moveTaskChecked(
     try moveTask(allocator, db, workspace_item_id, task_id, target_column_id, target_position);
 }
 
-
 // ─── Inline tests (formerly kanban_model_test.zig) ───────────────────────
 
 const testing = std.testing;
-
 
 /// Open a fresh in-memory sqlite DB with the bare minimum tables the kanban_model functions need: `workspace_items` (for the FK reference) and `kanban_columns` …
 fn setupDb() !struct { db: database.Db, threaded: std.Io.Threaded } {
@@ -535,21 +509,16 @@ test "listColumns returns columns ordered by position" {
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
         \\    position INTEGER, is_done INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c2', 'item_1', 'in progress', 1)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c3', 'item_1', 'done', 2)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c2', 'item_1', 'in progress', 1)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c3', 'item_1', 'done', 2)", &.{});
 
     const cols = try listColumns(alloc, &s.db, "item_1");
     defer freeColumns(alloc, cols);
@@ -569,17 +538,14 @@ test "addColumn inserts at end of position sequence" {
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
         \\    position INTEGER, is_done INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
 
     const new_id = try addColumn(alloc, .{ .db = &s.db }, "item_1", "review", "", null);
     defer alloc.free(new_id);
@@ -602,15 +568,13 @@ test "seedDefaultColumns creates todo, in progress, done" {
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
         \\    position INTEGER, is_done INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
 
     try seedDefaultColumns(alloc, .{ .db = &s.db }, "item_1");
 
@@ -631,17 +595,14 @@ test "renameColumn updates name" {
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
         \\    position INTEGER, is_done INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
 
     try updateColumn(alloc, &s.db, "item_1", "c1", "backlog", null);
 
@@ -659,8 +620,7 @@ test "deleteColumn deletes the card rows and keeps the task" {
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
@@ -679,14 +639,10 @@ test "deleteColumn deletes the card rows and keeps the task" {
         \\    FOREIGN KEY (kanban_column_id) REFERENCES kanban_columns(id) ON DELETE CASCADE)
     , &.{});
     try test_db.enableForeignKeys(alloc, &s.db);
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'A', 'item_1')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c1', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'A', 'item_1')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c1', 0)", &.{});
 
     try deleteColumn(alloc, &s.db, "item_1", "c1");
 
@@ -697,8 +653,7 @@ test "deleteColumn deletes the card rows and keeps the task" {
 
     // The task itself still exists (kanban FK CASCADE doesn't drop the task)
     {
-        var q = try s.db.query(alloc,
-            "SELECT t.id FROM workspace_item_tasks t WHERE t.id = 't1'", &.{});
+        var q = try s.db.query(alloc, "SELECT t.id FROM workspace_item_tasks t WHERE t.id = 't1'", &.{});
         defer q.deinit();
         const row = (try q.next()) orelse return error.NoTask;
         defer row.deinit(alloc);
@@ -707,8 +662,7 @@ test "deleteColumn deletes the card rows and keeps the task" {
 
     // No card row left: the list-query LEFT JOIN surfaces the task as unassigned, which is the wire format callers already read.
     {
-        var q = try s.db.query(alloc,
-            "SELECT COUNT(*) FROM kanban k WHERE k.workspace_item_task_id = 't1'", &.{});
+        var q = try s.db.query(alloc, "SELECT COUNT(*) FROM kanban k WHERE k.workspace_item_task_id = 't1'", &.{});
         defer q.deinit();
         const row = (try q.next()) orelse return error.NoCount;
         defer row.deinit(alloc);
@@ -735,15 +689,11 @@ test "countTasksInColumn returns the number of tasks assigned to the column" {
         \\    kanban_position INTEGER NOT NULL DEFAULT 0)
     , &.{});
     // Three tasks in c1, one in c2, one unassigned (no kanban row).
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES " ++
-            "('t1', 'A', 'item_1'), ('t2', 'B', 'item_1'), ('t3', 'C', 'item_1'), " ++
-            "('t4', 'D', 'item_1'), ('t5', 'E', 'item_1')",
-        &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES " ++
-            "('t1', 'c1', 0), ('t2', 'c1', 1), ('t3', 'c1', 2), ('t4', 'c2', 0)",
-        &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES " ++
+        "('t1', 'A', 'item_1'), ('t2', 'B', 'item_1'), ('t3', 'C', 'item_1'), " ++
+        "('t4', 'D', 'item_1'), ('t5', 'E', 'item_1')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES " ++
+        "('t1', 'c1', 0), ('t2', 'c1', 1), ('t3', 'c1', 2), ('t4', 'c2', 0)", &.{});
 
     try testing.expectEqual(@as(u32, 3), try countTasksInColumn(alloc, &s.db, "c1"));
     try testing.expectEqual(@as(u32, 1), try countTasksInColumn(alloc, &s.db, "c2"));
@@ -764,10 +714,8 @@ test "countTasksInColumn returns 0 when no tasks reference the column" {
         \\    workspace_item_task_id TEXT PRIMARY KEY, kanban_column_id TEXT NOT NULL,
         \\    kanban_position INTEGER NOT NULL DEFAULT 0)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'A', 'item_1')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c1', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'A', 'item_1')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c1', 0)", &.{});
 
     // c2 exists in kanban_columns but has no tasks — count is 0, not an error.
     try testing.expectEqual(@as(u32, 0), try countTasksInColumn(alloc, &s.db, "c2"));
@@ -798,8 +746,7 @@ test "moveTask changes column and renumbers positions" {
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
@@ -815,30 +762,20 @@ test "moveTask changes column and renumbers positions" {
         \\    workspace_item_task_id TEXT PRIMARY KEY, kanban_column_id TEXT NOT NULL,
         \\    kanban_position INTEGER NOT NULL DEFAULT 0)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c2', 'item_1', 'done', 1)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'A', 'item_1')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t2', 'B', 'item_1')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t3', 'C', 'item_1')", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c1', 0)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t2', 'c1', 1)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t3', 'c2', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c2', 'item_1', 'done', 1)", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'A', 'item_1')", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t2', 'B', 'item_1')", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t3', 'C', 'item_1')", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c1', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t2', 'c1', 1)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t3', 'c2', 0)", &.{});
 
     // Move t1 (was c1 pos 0) to c2 pos 0
     try moveTask(alloc, &s.db, "item_1", "t1", "c2", 0);
 
-    var q = try s.db.query(alloc,
-        "SELECT k.workspace_item_task_id, k.kanban_column_id, k.kanban_position " ++
+    var q = try s.db.query(alloc, "SELECT k.workspace_item_task_id, k.kanban_column_id, k.kanban_position " ++
         "FROM kanban k " ++
         "WHERE k.workspace_item_task_id IN ('t1', 't2', 't3') ORDER BY k.workspace_item_task_id", &.{});
     defer q.deinit();
@@ -869,24 +806,18 @@ test "reorderColumn shifts siblings to a dense sequence matching the user's inte
     defer s.threaded.deinit();
     defer s.db.deinit();
 
-    try s.db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try s.db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
     try s.db.exec(alloc,
         \\CREATE TABLE kanban_columns (
         \\    id TEXT PRIMARY KEY, workspace_item_id TEXT, name TEXT, description TEXT NOT NULL DEFAULT '',
         \\    position INTEGER, is_done INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
     , &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
+    try s.db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type) VALUES ('item_1', 'ws_1', 'kanban')", &.{});
     // Seed 4 columns at dense positions 0..3.
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c2', 'item_1', 'in_progress', 1)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c3', 'item_1', 'review', 2)", &.{});
-    try s.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c4', 'item_1', 'done', 3)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c2', 'item_1', 'in_progress', 1)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c3', 'item_1', 'review', 2)", &.{});
+    try s.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c4', 'item_1', 'done', 3)", &.{});
 
     // Helper: read columns in current position order, returning their (id, position) pairs.
     const ColRow = struct {
@@ -954,7 +885,6 @@ test "reorderColumn shifts siblings to a dense sequence matching the user's inte
     try testing.expectEqual(@as(i64, 3), after2[3].position);
 }
 
-
 // ─── Inline tests (formerly kanban_model_test_description.zig) ──────────
 
 fn setupDbDescription() !struct { db: database.Db, threaded: std.Io.Threaded } {
@@ -966,12 +896,8 @@ fn setupDbDescription() !struct { db: database.Db, threaded: std.Io.Threaded } {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
     // Migration 051 needs `workspace_items` (FK target) and `workspace_item_tasks` (ALTER TABLE target).
-    try db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)",
-        &.{});
-    try db.exec(alloc,
-        "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, name TEXT, workspace_item_id TEXT)",
-        &.{});
+    try db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try db.exec(alloc, "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, name TEXT, workspace_item_id TEXT)", &.{});
     const migration = pabrikcore.migrations_mod.migration;
     try migration.Migration051AddKanban.up(&db, alloc);
     try migration.Migration053AddKanbanColumnDescription.up(&db, alloc);
@@ -986,7 +912,13 @@ test "addColumn writes description to the new row" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "in_review", "Awaiting code review", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "in_review",
+        "Awaiting code review",
+        0,
     );
     defer alloc.free(id);
 
@@ -1004,12 +936,23 @@ test "updateColumn with only description leaves name unchanged" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "todo", "Not started", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "todo",
+        "Not started",
+        0,
     );
     defer alloc.free(id);
 
     try updateColumn(
-        alloc, &ctx.db, "wi_1", id, null, "Not started yet — work in queue",
+        alloc,
+        &ctx.db,
+        "wi_1",
+        id,
+        null,
+        "Not started yet — work in queue",
     );
 
     const cols = try listColumns(alloc, &ctx.db, "wi_1");
@@ -1025,7 +968,13 @@ test "updateColumn with only name leaves description unchanged" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "todo", "Not started", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "todo",
+        "Not started",
+        0,
     );
     defer alloc.free(id);
 
@@ -1044,12 +993,23 @@ test "updateColumn with both name and description writes both" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "todo", "old", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "todo",
+        "old",
+        0,
     );
     defer alloc.free(id);
 
     try updateColumn(
-        alloc, &ctx.db, "wi_1", id, "backlog", "Newly triaged items",
+        alloc,
+        &ctx.db,
+        "wi_1",
+        id,
+        "backlog",
+        "Newly triaged items",
     );
 
     const cols = try listColumns(alloc, &ctx.db, "wi_1");
@@ -1083,7 +1043,13 @@ test "updateColumn with empty-string description clears existing description" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "in_review", "Awaiting code review", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "in_review",
+        "Awaiting code review",
+        0,
     );
     defer alloc.free(id);
 
@@ -1096,7 +1062,12 @@ test "updateColumn with empty-string description clears existing description" {
 
     // PATCH with description="" — must CLEAR the description (not skip the UPDATE).
     try updateColumn(
-        alloc, &ctx.db, "wi_1", id, null, "",
+        alloc,
+        &ctx.db,
+        "wi_1",
+        id,
+        null,
+        "",
     );
 
     const cols = try listColumns(alloc, &ctx.db, "wi_1");
@@ -1113,7 +1084,13 @@ test "updateColumn with null description leaves existing description unchanged" 
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "todo", "Not started", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "todo",
+        "Not started",
+        0,
     );
     defer alloc.free(id);
 
@@ -1134,12 +1111,23 @@ test "updateColumn with both empty description and new name writes both" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    const id = try addColumn(alloc, .{ .db = &ctx.db }, "wi_1", "in_review", "Awaiting code review", 0,
+    const id = try addColumn(
+        alloc,
+        .{ .db = &ctx.db },
+        "wi_1",
+        "in_review",
+        "Awaiting code review",
+        0,
     );
     defer alloc.free(id);
 
     try updateColumn(
-        alloc, &ctx.db, "wi_1", id, "in_review_planning", "",
+        alloc,
+        &ctx.db,
+        "wi_1",
+        id,
+        "in_review_planning",
+        "",
     );
 
     const cols = try listColumns(alloc, &ctx.db, "wi_1");
@@ -1148,7 +1136,6 @@ test "updateColumn with both empty description and new name writes both" {
     try testing.expectEqualStrings("in_review_planning", cols[0].name);
     try testing.expectEqualStrings("", cols[0].description);
 }
-
 
 // ─── Inline tests (formerly kanban_copy_spec_test.zig) ───────────────────
 
@@ -1161,12 +1148,8 @@ fn setupDbCopy() !struct { db: database.Db, threaded: std.Io.Threaded } {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
     // Migration 051 needs `workspace_items` (FK target) and `workspace_item_tasks` (ALTER TABLE target).
-    try db.exec(alloc,
-        "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)",
-        &.{});
-    try db.exec(alloc,
-        "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, name TEXT, workspace_item_id TEXT)",
-        &.{});
+    try db.exec(alloc, "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT)", &.{});
+    try db.exec(alloc, "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, name TEXT, workspace_item_id TEXT)", &.{});
     const migration = @import("pabrikcore").migrations_mod.migration;
     try migration.Migration051AddKanban.up(&db, alloc);
     try migration.Migration053AddKanbanColumnDescription.up(&db, alloc);
@@ -1284,19 +1267,13 @@ test "replaceColumnsWith unassigns tasks on the deleted target columns" {
     defer alloc.free(legacy_id);
 
     // Create a task assigned to the target's "legacy" column.
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, workspace_item_id) VALUES ('task_1', 'wi_tgt')",
-        &.{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('task_1', ?, 0)",
-        &.{legacy_id});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, workspace_item_id) VALUES ('task_1', 'wi_tgt')", &.{});
+    try ctx.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('task_1', ?, 0)", &.{legacy_id});
 
     try replaceColumnsWith(alloc, &ctx.db, "wi_src", "wi_tgt");
 
     {
-        var q = try ctx.db.query(alloc,
-            "SELECT COUNT(*) FROM kanban k WHERE k.workspace_item_task_id = 'task_1'",
-            &.{});
+        var q = try ctx.db.query(alloc, "SELECT COUNT(*) FROM kanban k WHERE k.workspace_item_task_id = 'task_1'", &.{});
         defer q.deinit();
         const row = (try q.next()) orelse return error.RowMissing;
         defer row.deinit(alloc);
@@ -1305,9 +1282,7 @@ test "replaceColumnsWith unassigns tasks on the deleted target columns" {
 
     // Sanity: the task row still exists.
     {
-        var q2 = try ctx.db.query(alloc,
-            "SELECT t.id FROM workspace_item_tasks t WHERE t.id = 'task_1'",
-            &.{});
+        var q2 = try ctx.db.query(alloc, "SELECT t.id FROM workspace_item_tasks t WHERE t.id = 'task_1'", &.{});
         defer q2.deinit();
         const r2 = (try q2.next()) orelse return error.RowMissing;
         defer r2.deinit(alloc);
@@ -1379,30 +1354,21 @@ fn setupGateDb() !GateDb {
         \\    PRIMARY KEY (task_id, depends_on_task_id))
     , &.{});
 
-    try db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position, is_done) VALUES ('c1', 'item_1', 'todo', 0, 0)", &.{});
-    try db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position, is_done) VALUES ('c2', 'item_1', 'in progress', 1, 0)", &.{});
-    try db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position, is_done) VALUES ('c3', 'item_1', 'done', 2, 1)", &.{});
-    try db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'Ship it', 'item_1')", &.{});
-    try db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t2', 'Fix login', 'item_1')", &.{});
-    try db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c2', 0)", &.{});
-    try db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t2', 'c1', 0)", &.{});
-    try db.exec(alloc,
-        "INSERT INTO kanban_task_dependencies (task_id, depends_on_task_id) VALUES ('t1', 't2')", &.{});
+    try db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position, is_done) VALUES ('c1', 'item_1', 'todo', 0, 0)", &.{});
+    try db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position, is_done) VALUES ('c2', 'item_1', 'in progress', 1, 0)", &.{});
+    try db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position, is_done) VALUES ('c3', 'item_1', 'done', 2, 1)", &.{});
+    try db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t1', 'Ship it', 'item_1')", &.{});
+    try db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES ('t2', 'Fix login', 'item_1')", &.{});
+    try db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t1', 'c2', 0)", &.{});
+    try db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES ('t2', 'c1', 0)", &.{});
+    try db.exec(alloc, "INSERT INTO kanban_task_dependencies (task_id, depends_on_task_id) VALUES ('t1', 't2')", &.{});
 
     return .{ .db = db, .threaded = threaded };
 }
 
 fn columnOfTask(db: *database.Db, task_id: []const u8) ![]u8 {
     const alloc = testing.allocator;
-    var q = try db.query(alloc,
-        "SELECT kanban_column_id FROM kanban WHERE workspace_item_task_id = ?", &.{task_id});
+    var q = try db.query(alloc, "SELECT kanban_column_id FROM kanban WHERE workspace_item_task_id = ?", &.{task_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.NoAssignment;
     defer row.deinit(alloc);

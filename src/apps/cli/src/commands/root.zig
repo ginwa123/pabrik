@@ -287,7 +287,7 @@ test "parseCommand: case-insensitive" {
 // parseXxxArgs tests — behavioural coverage of each subcommand's flag parser.
 
 test "parseSendArgs: minimal message" {
-    const args = [_][]const u8{ "hello" };
+    const args = [_][]const u8{"hello"};
     const parsed = try parseSendArgs(&args);
     try testing.expectEqualStrings("hello", parsed.message);
     try testing.expect(parsed.session_id == null);
@@ -338,7 +338,7 @@ test "parseSessionsArgs: --limit 100" {
 }
 
 test "parseSessionsArgs: unknown positional → error.UnknownPositional" {
-    const args = [_][]const u8{ "wat" };
+    const args = [_][]const u8{"wat"};
     try testing.expectError(error.UnknownPositional, parseSessionsArgs(&args));
 }
 
@@ -348,7 +348,7 @@ test "parseSessionsArgs: --limit abc → error.InvalidNumber" {
 }
 
 test "parseMessagesArgs: positional session_id" {
-    const args = [_][]const u8{ "session-abc" };
+    const args = [_][]const u8{"session-abc"};
     const parsed = try parseMessagesArgs(&args);
     try testing.expectEqualStrings("session-abc", parsed.session_id);
     try testing.expectEqual(@as(u32, 100), parsed.limit);
@@ -364,7 +364,7 @@ test "parseMessagesArgs: with --reverse" {
 }
 
 test "parseMessagesArgs: missing session_id → error.MissingSessionId" {
-    const args = [_][]const u8{ "--reverse" };
+    const args = [_][]const u8{"--reverse"};
     try testing.expectError(error.MissingSessionId, parseMessagesArgs(&args));
 }
 
@@ -384,7 +384,7 @@ test "parseEventsArgs: --channels workers,llm" {
 }
 
 test "parseEventsArgs: unknown flag → error.UnknownFlag" {
-    const args = [_][]const u8{ "--wat" };
+    const args = [_][]const u8{"--wat"};
     try testing.expectError(error.UnknownFlag, parseEventsArgs(&args));
 }
 
@@ -421,7 +421,7 @@ test "parsePrStatusArgs: full flag set" {
 }
 
 test "parsePrStatusArgs: unknown flag → error.UnknownFlag" {
-    const args = [_][]const u8{ "--wat" };
+    const args = [_][]const u8{"--wat"};
     try testing.expectError(error.UnknownFlag, parsePrStatusArgs(&args));
 }
 

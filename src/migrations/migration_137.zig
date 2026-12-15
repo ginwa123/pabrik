@@ -155,7 +155,7 @@ test "Migration137 replaying is a no-op" {
 
     var row = try db.queryRow(alloc, "SELECT COUNT(*) FROM " ++
         comptime dialect.tableColumns("workspace_item_tasks") ++
-        " WHERE name IN ('kanban_column_id', 'kanban_position')", &[_][]const u8{});
+            " WHERE name IN ('kanban_column_id', 'kanban_position')", &[_][]const u8{});
     defer row.deinit(alloc);
     try testing.expectEqualStrings("2", row.values[0]);
 }

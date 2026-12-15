@@ -99,7 +99,8 @@ fn useCase(
         if (row) |r| r.deinit(allocator);
     }
 
-    sqlite_db.exec(allocator,
+    sqlite_db.exec(
+        allocator,
         "UPDATE workspaces SET name = ?, updated_at = datetime('now') WHERE id = ? AND " ++ comptime auth_common.workspaceVisibilityClause("workspaces"),
         &[_][]const u8{ name_val.string, id, owner, owner },
     ) catch {

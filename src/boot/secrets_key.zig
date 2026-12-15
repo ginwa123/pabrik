@@ -1,6 +1,7 @@
 //! The master key that seals `workspace_secrets.value`: `PABRIK_SECRETS_MASTER_KEY` (64 hex) if set, else `<config dir>/secrets.key` created 0600 from the OS …
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 const helpers = @import("helpers");
 
 pub const env_var = "PABRIK_SECRETS_MASTER_KEY";
@@ -172,13 +173,13 @@ const builtin_windows = @import("builtin").os.tag == .windows;
 const testing = std.testing;
 
 test "parseKey accepts 64 hex characters and nothing else" {
-    const lower = "0123456789abcdef" ** 4;
+    const lower = &repeat.str("0123456789abcdef", 4);
     const key = parseKey(lower) orelse return error.ExpectedKey;
     try testing.expectEqual(@as(u8, 0x01), key[0]);
     try testing.expectEqual(@as(u8, 0xef), key[31]);
 
     // Upper case, and the trailing newline an exported variable or a pasted file leaves behind.
-    const upper = "0123456789ABCDEF" ** 4;
+    const upper = &repeat.str("0123456789ABCDEF", 4);
     const from_upper = parseKey("  " ++ upper ++ "\n") orelse return error.ExpectedKey;
     try testing.expectEqualSlices(u8, &key, &from_upper);
 
@@ -186,7 +187,7 @@ test "parseKey accepts 64 hex characters and nothing else" {
     try testing.expect(parseKey("0123") == null);
     try testing.expect(parseKey(lower ++ "00") == null);
     // 64 characters, one of them not hex.
-    try testing.expect(parseKey("0123456789abcdeg" ** 4) == null);
+    try testing.expect(parseKey(&repeat.str("0123456789abcdeg", 4)) == null);
 }
 
 test "the environment wins over the key file" {

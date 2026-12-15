@@ -836,4 +836,3 @@ test "execUseTool: equipping a catalog tool persists the row and reports it back
     try exec_testing.expectEqual(@as(usize, 1), rows.len);
     try exec_testing.expectEqualStrings("save_memory", rows[0].tool_name);
 }
-

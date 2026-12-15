@@ -319,10 +319,8 @@ fn setupHandlerMoveBatchDb() !TestCtx {
     const tmpdir_path = try testing_handler.allocator.dupe(u8, tmpdir_buf[0..tmpdir_len]);
 
     const item_id_const = "item_move_batch_handler";
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id_const, tmpdir_path });
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id_const, tmpdir_path });
 
     const item_id_slice = try alloc.dupe(u8, item_id_const);
     return .{
@@ -407,9 +405,7 @@ test "useCase returns ElementNotFound when any element_id is missing (no partial
     // Snapshot a's x before the failing batch.
     var pre_a_x: i64 = 0;
     {
-        var q = try ctx.db.query(alloc,
-            "SELECT x FROM design_page_elements WHERE id = ?",
-            &.{a});
+        var q = try ctx.db.query(alloc, "SELECT x FROM design_page_elements WHERE id = ?", &.{a});
         defer q.deinit();
         const row = (try q.next()) orelse unreachable;
         defer row.deinit(alloc);
@@ -428,9 +424,7 @@ test "useCase returns ElementNotFound when any element_id is missing (no partial
 
     // Atomicity — a's x MUST be unchanged.
     {
-        var q = try ctx.db.query(alloc,
-            "SELECT x FROM design_page_elements WHERE id = ?",
-            &.{a});
+        var q = try ctx.db.query(alloc, "SELECT x FROM design_page_elements WHERE id = ?", &.{a});
         defer q.deinit();
         const row = (try q.next()) orelse unreachable;
         defer row.deinit(alloc);

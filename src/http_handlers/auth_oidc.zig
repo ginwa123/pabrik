@@ -47,8 +47,7 @@ fn cookieValue(allocator: std.mem.Allocator, value: []const u8, secure: bool) ![
 }
 
 fn failRedirect(res: gserverz.HttpResponse, reason: []const u8) !gserverz.HttpResponse {
-    // The browser only sees `/login?error=...`; this line is what makes a
-    // failed SSO attempt diagnosable from `kubectl logs`.
+    // Makes failed SSO attempts diagnosable from kubectl logs.
     std.log.warn("auth_oidc: sign-in failed: {s}", .{reason});
     const location = try std.fmt.allocPrint(res.allocator, "/login?error={s}", .{reason});
     return res.redirect(location);
@@ -290,8 +289,7 @@ fn fetchIdentity(
 }
 
 fn parseClaims(allocator: std.mem.Allocator, body: []const u8) !Claims {
-    // alloc_always: the claims outlive the response body, and std.json would
-    // otherwise leave unescaped strings pointing into it (use-after-free).
+    // alloc_always: the claims outlive the body std.json would otherwise point into.
     return std.json.parseFromSliceLeaky(Claims, allocator, body, .{
         .ignore_unknown_fields = true,
         .allocate = .alloc_always,
@@ -387,9 +385,7 @@ test "parseToken reads access_token and tolerates extra fields" {
 }
 
 test "parseClaims copies strings out of the response body" {
-    // Regression for the use-after-free: std.json's default alloc_if_needed
-    // aliases the input for unescaped strings, and the userinfo body is freed
-    // when the request returns. alloc_always must keep the claims independent.
+    // Regression for the use-after-free: the claims must not alias the body.
     const body = try testing.allocator.dupe(u8, "{\"sub\":\"u1\",\"email\":\"a@b.c\"}");
     defer testing.allocator.free(body);
     var arena = std.heap.ArenaAllocator.init(testing.allocator);

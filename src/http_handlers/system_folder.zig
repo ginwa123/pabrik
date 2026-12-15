@@ -178,22 +178,14 @@ fn printFolderJson(
         const esc_parent = try jsonEscape(allocator, pr);
         defer allocator.free(esc_parent);
         if (entries_json) |entries| {
-            return std.fmt.allocPrint(allocator,
-                "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\",\"parent\":\"{s}\",\"entries\":[{s}]}}",
-                .{ esc_rel, esc_abs, esc_home, esc_parent, entries });
+            return std.fmt.allocPrint(allocator, "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\",\"parent\":\"{s}\",\"entries\":[{s}]}}", .{ esc_rel, esc_abs, esc_home, esc_parent, entries });
         }
-        return std.fmt.allocPrint(allocator,
-            "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\",\"parent\":\"{s}\"}}",
-            .{ esc_rel, esc_abs, esc_home, esc_parent });
+        return std.fmt.allocPrint(allocator, "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\",\"parent\":\"{s}\"}}", .{ esc_rel, esc_abs, esc_home, esc_parent });
     }
     if (entries_json) |entries| {
-        return std.fmt.allocPrint(allocator,
-            "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\",\"entries\":[{s}]}}",
-            .{ esc_rel, esc_abs, esc_home, entries });
+        return std.fmt.allocPrint(allocator, "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\",\"entries\":[{s}]}}", .{ esc_rel, esc_abs, esc_home, entries });
     }
-    return std.fmt.allocPrint(allocator,
-        "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\"}}",
-        .{ esc_rel, esc_abs, esc_home });
+    return std.fmt.allocPrint(allocator, "{{\"path\":\"{s}\",\"absolute\":\"{s}\",\"home\":\"{s}\"}}", .{ esc_rel, esc_abs, esc_home });
 }
 
 /// `action=list` body -- always carries `entries`.
@@ -236,38 +228,37 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
 
     if (path_param) |p| {
         if (p.len == 0 and std.mem.eql(u8, action orelse "", "search")) {
-            return res.jsonResponse( .{ .status_code = 400, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "path required" }) });
+            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "path required" }) });
         }
     }
 
     const di = try pabrikcore.getSingleton();
     const environment = di.environment;
 
-
     const home = SystemFolder.getHomeDirectory(allocator, environment) catch |err| {
-        return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeSystemFolderErrorResponse(allocator, "Failed to get home directory", err) });
+        return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeSystemFolderErrorResponse(allocator, "Failed to get home directory", err) });
     };
 
     const target_path: []u8 = if (path_param) |p|
         SystemFolder.resolvePath(allocator, p, environment) catch |err| {
-            return res.jsonResponse( .{ .status_code = 400, .data = try http_response.makeSystemFolderErrorResponse(allocator, "Invalid path", err) });
+            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeSystemFolderErrorResponse(allocator, "Invalid path", err) });
         }
     else blk: {
         const dup = allocator.dupe(u8, home) catch {
-            return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Out of memory" }) });
+            return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Out of memory" }) });
         };
         break :blk dup;
     };
 
     if (!std.fs.path.isAbsolute(target_path)) {
         if (path_param != null) {
-            return res.jsonResponse( .{ .status_code = 400, .data = try http_response.makeSystemFolderErrorResponse(allocator, "path must be absolute", SystemFolderError.InvalidPath) });
+            return res.jsonResponse(.{ .status_code = 400, .data = try http_response.makeSystemFolderErrorResponse(allocator, "path must be absolute", SystemFolderError.InvalidPath) });
         }
-        return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeSystemFolderErrorResponse(allocator, "home directory must be absolute", SystemFolderError.InvalidPath) });
+        return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeSystemFolderErrorResponse(allocator, "home directory must be absolute", SystemFolderError.InvalidPath) });
     }
 
     const relative = SystemFolder.getRelativePathFromHome(allocator, target_path, home) catch |err| {
-        return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeSystemFolderErrorResponse(allocator, "Failed to compute relative path", err) });
+        return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeSystemFolderErrorResponse(allocator, "Failed to compute relative path", err) });
     };
 
     const parent_opt = SystemFolder.getParentPath(allocator, target_path, environment) catch null;
@@ -284,7 +275,7 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
                 SystemFolderError.NotDirectory => "Not a directory",
                 else => @errorName(err),
             };
-            return res.jsonResponse( .{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = err_msg }) });
+            return res.jsonResponse(.{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = err_msg }) });
         };
         defer {
             for (entries) |entry| {
@@ -308,7 +299,7 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
         ) });
     }
 
- // Recursive server-side search for the ChatView `@` picker: GET /api/system/folder?action=search&path=<root>&q=comp&limit=50 Same route as list (no new main.zig …
+    // Recursive server-side search for the ChatView `@` picker: GET /api/system/folder?action=search&path=<root>&q=comp&limit=50 Same route as list (no new main.zig …
     if (do_search) {
         const q = req.query.get("q") orelse "";
         const limit = SystemFolder.parseSearchLimit(req.query.get("limit"));
@@ -321,7 +312,7 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
                 SystemFolderError.NotDirectory => "Not a directory",
                 else => @errorName(err),
             };
-            return res.jsonResponse( .{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = err_msg }) });
+            return res.jsonResponse(.{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = err_msg }) });
         };
         defer {
             for (entries) |entry| {
@@ -335,9 +326,7 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
         const search_entries_json = try buildEntriesJson(allocator, entries);
         defer allocator.free(search_entries_json);
 
-        return res.jsonResponse(.{ .status_code = 200, .data = try std.fmt.allocPrint(allocator,
-            "{{\"entries\":[{s}]}}",
-            .{search_entries_json}) });
+        return res.jsonResponse(.{ .status_code = 200, .data = try std.fmt.allocPrint(allocator, "{{\"entries\":[{s}]}}", .{search_entries_json}) });
     }
 
     // Handle read/write actions - read file content
@@ -348,22 +337,22 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
         // Use native absolute-path semantics.
         const is_abs = std.fs.path.isAbsolute(file_name);
         const full_path: []u8 = if (is_abs)
-            allocator.dupe(u8, file_name) catch return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Out of memory" }) })
+            allocator.dupe(u8, file_name) catch return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Out of memory" }) })
         else
-            std.fs.path.join(allocator, &.{ target_path, file_name }) catch return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Failed to build path" }) });
+            std.fs.path.join(allocator, &.{ target_path, file_name }) catch return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Failed to build path" }) });
         defer allocator.free(full_path);
 
         if (!std.fs.path.isAbsolute(full_path)) {
-            return res.jsonResponse( .{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Cannot open file" }) });
+            return res.jsonResponse(.{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Cannot open file" }) });
         }
 
         // Read file using std.Io.Dir.openFileAbsolute
-        const file = std.Io.Dir.openFileAbsolute(ctx.io, full_path, .{}) catch return res.jsonResponse( .{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Cannot open file" }) });
+        const file = std.Io.Dir.openFileAbsolute(ctx.io, full_path, .{}) catch return res.jsonResponse(.{ .status_code = 403, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Cannot open file" }) });
         defer file.close(ctx.io);
 
         var read_buf: [8192]u8 = undefined;
         var reader = file.reader(ctx.io, &read_buf);
-        const file_content_init = reader.interface.allocRemaining(allocator, .limited(1024 * 1024 * 10)) catch return res.jsonResponse( .{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Failed to read file" }) });
+        const file_content_init = reader.interface.allocRemaining(allocator, .limited(1024 * 1024 * 10)) catch return res.jsonResponse(.{ .status_code = 500, .data = try http_response.makeErrorResponse(allocator, .{ .@"error" = "Failed to read file" }) });
         defer allocator.free(file_content_init);
 
         // Escape content for JSON
@@ -371,9 +360,7 @@ pub fn systemFolderHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest,
         defer allocator.free(escaped_content);
 
         // Return as JSON with plain text content
-        return res.jsonResponse( .{ .status_code = 200, .data = try std.fmt.allocPrint(allocator,
-            "{{\"content\":\"{s}\",\"encoding\":\"utf-8\"}}",
-            .{ escaped_content }) });
+        return res.jsonResponse(.{ .status_code = 200, .data = try std.fmt.allocPrint(allocator, "{{\"content\":\"{s}\",\"encoding\":\"utf-8\"}}", .{escaped_content}) });
     }
 
     // No recognised action: return the location WITHOUT an `entries` key -- that shape predates the list/search split, so keep it.
@@ -506,7 +493,6 @@ test "pickerEntries: the limit caps the list at the first matches" {
     try testing.expectEqualStrings("b", entries[1].name);
 }
 
-
 // ===== Behavioural tests: the Windows wire format ========================
 
 /// Parse a built body and return the value, so a body that is not JSON fails the test instead of silently comparing as text.
@@ -562,8 +548,7 @@ test "buildFolderListJson: a raw (unescaped) interpolation would not be JSON" {
     // The control for the test above.
     var bad = std.ArrayList(u8).empty;
     defer bad.deinit(testing.allocator);
-    try bad.appendSlice(testing.allocator,
-        "{\"path\":\"/Documents\",\"absolute\":\"C:\\Users\\ginwa\",\"home\":\"C:\\Users\\ginwa\"}");
+    try bad.appendSlice(testing.allocator, "{\"path\":\"/Documents\",\"absolute\":\"C:\\Users\\ginwa\",\"home\":\"C:\\Users\\ginwa\"}");
     // Any parse failure is the point — the exact error type is a stdlib detail (`\U` is an invalid escape), not the contract.
     if (parseBody(testing.allocator, bad.items)) |ok| {
         var parsed = ok;

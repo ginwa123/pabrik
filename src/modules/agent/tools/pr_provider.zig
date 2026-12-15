@@ -1,4 +1,5 @@
 const std = @import("std");
+const repeat = @import("../../../repeat.zig");
 
 /// Forge provider for an attached pull/merge request.
 pub const PrProvider = enum {
@@ -249,7 +250,7 @@ test "PrProvider fromString round-trips" {
 
 test "detectProviderFromRemote survives a remote longer than PATH_MAX" {
     // Two bugs in one test.
-    const padding = "a" ** 8192;
+    const padding = &repeat.str("a", 8192);
     const cases = [_]struct { in: []const u8, out: PrProvider }{
         .{
             .in = "https://gitlab.com/group/sub/repo.git?" ++ padding,

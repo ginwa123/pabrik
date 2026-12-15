@@ -14,7 +14,8 @@ pub const Migration044AddRoutines = struct {
 
     pub fn up(db: *Backend, allocator: std.mem.Allocator) anyerror!void {
         // Adds the `task_type` column to the existing workspace_item_tasks table (defaulting to 'standard' for backwards compatibility — every pre-existing task row is a …
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "ALTER TABLE workspace_item_tasks ADD COLUMN task_type TEXT NOT NULL DEFAULT 'standard'",
             &[_][]const u8{},
         );
@@ -32,12 +33,13 @@ pub const Migration044AddRoutines = struct {
             \\    last_error TEXT,
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (task_id) REFERENCES workspace_item_tasks(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (task_id) REFERENCES workspace_item_tasks(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
 
         // Polling index for the Scheduler's hot read path (SELECT id FROM routines WHERE enabled=1 AND next_run_at<=now).
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_routines_enabled_next_run ON routines(enabled, next_run_at)",
             &[_][]const u8{},
         );

@@ -330,9 +330,7 @@ fn createStandardTask(
 
     {
         const parent_is_kanban = blk: {
-            var q = db.query(allocator,
-                "SELECT 1 FROM workspace_items WHERE id = ? AND item_type = 'kanban'",
-                &[_][]const u8{input.item_id}) catch break :blk false;
+            var q = db.query(allocator, "SELECT 1 FROM workspace_items WHERE id = ? AND item_type = 'kanban'", &[_][]const u8{input.item_id}) catch break :blk false;
             defer q.deinit();
             const row = (q.next() catch break :blk false) orelse break :blk false;
             defer row.deinit(allocator);
@@ -341,9 +339,7 @@ fn createStandardTask(
 
         if (parent_is_kanban) {
             const first_col_id = blk: {
-                var q = db.query(allocator,
-                    "SELECT id FROM kanban_columns WHERE workspace_item_id = ? ORDER BY position ASC LIMIT 1",
-                    &[_][]const u8{input.item_id}) catch break :blk null;
+                var q = db.query(allocator, "SELECT id FROM kanban_columns WHERE workspace_item_id = ? ORDER BY position ASC LIMIT 1", &[_][]const u8{input.item_id}) catch break :blk null;
                 defer q.deinit();
                 const row = (q.next() catch break :blk null) orelse break :blk null;
                 defer row.deinit(allocator);
@@ -352,7 +348,8 @@ fn createStandardTask(
             if (first_col_id) |col_id| {
                 defer allocator.free(col_id);
                 // Post-Migration-072: the task→column assignment lives in the `kanban` join table.
-                db.exec(allocator,
+                db.exec(
+                    allocator,
                     "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES (?, ?, (SELECT COALESCE(MAX(k.kanban_position), -1) + 1 FROM kanban k WHERE k.kanban_column_id = ?)) ON CONFLICT DO NOTHING",
                     &[_][]const u8{ task_id, col_id, col_id },
                 ) catch |err| {
@@ -360,9 +357,7 @@ fn createStandardTask(
                 };
                 // Emit SSE event so other connected clients refresh their kanban view. action="assigned" matches the frontend's KanbanTaskEvent union variant.
                 const assigned_pos: i64 = blk: {
-                    var q = db.query(allocator,
-                        "SELECT COALESCE(k.kanban_position, 0) FROM kanban k WHERE k.workspace_item_task_id = ?",
-                        &[_][]const u8{task_id}) catch break :blk 0;
+                    var q = db.query(allocator, "SELECT COALESCE(k.kanban_position, 0) FROM kanban k WHERE k.workspace_item_task_id = ?", &[_][]const u8{task_id}) catch break :blk 0;
                     defer q.deinit();
                     const row = (q.next() catch break :blk 0) orelse break :blk 0;
                     defer row.deinit(allocator);
@@ -379,9 +374,7 @@ fn createStandardTask(
                     std.log.warn("task_create: SSE emit failed (non-fatal): {s}", .{@errorName(err)});
                 };
                 // Re-read kanban fields after the INSERT so the response carries the assigned values.
-                var q2 = db.query(allocator,
-                    "SELECT k.kanban_column_id, COALESCE(k.kanban_position, 0) FROM kanban k WHERE k.workspace_item_task_id = ?",
-                    &[_][]const u8{task_id}) catch return .{
+                var q2 = db.query(allocator, "SELECT k.kanban_column_id, COALESCE(k.kanban_position, 0) FROM kanban k WHERE k.workspace_item_task_id = ?", &[_][]const u8{task_id}) catch return .{
                     .task_id = task_id,
                     .name = task.name,
                     .workspace_item_id = task.workspace_item_id,
@@ -519,22 +512,13 @@ pub fn tasksCreateHandler(
             error.ImageUrlsTooLarge => 413,
             error.InvalidVideoUrls => 400,
             error.VideoUrlsTooLarge => 413,
-            error.CwdTooLong,
-            error.CwdNotAbsolute,
-            error.CwdContainsControlChar => 400,
-            error.SkillNameTooLong,
-            error.SkillNameContainsControlChar,
-            error.TooManySkills => 400,
-            error.DependencySelfReference,
-            error.DependencyNotInItem,
-            error.DependencyCycle,
-            error.DependencyCountExceeded => 400,
-            error.MemoryNameRequired, error.InvalidMemoryName,
-            error.MemoryContentRequired => 400,
+            error.CwdTooLong, error.CwdNotAbsolute, error.CwdContainsControlChar => 400,
+            error.SkillNameTooLong, error.SkillNameContainsControlChar, error.TooManySkills => 400,
+            error.DependencySelfReference, error.DependencyNotInItem, error.DependencyCycle, error.DependencyCountExceeded => 400,
+            error.MemoryNameRequired, error.InvalidMemoryName, error.MemoryContentRequired => 400,
             error.WorkspaceItemNotFound => 404,
             error.NotAFolderItem, error.NoPathForMemory => 400,
-            error.MemoryTaskInsertFailed, error.StandardTaskCreateFailed,
-            error.FailedToBuildMemoriesPath, error.FailedToWriteMemoryFile => 500,
+            error.MemoryTaskInsertFailed, error.StandardTaskCreateFailed, error.FailedToBuildMemoriesPath, error.FailedToWriteMemoryFile => 500,
             error.OutOfMemory, error.Canceled => 500,
         };
         const message: []const u8 = switch (err) {

@@ -216,7 +216,7 @@ test "toolEnvelopePrimary: glob uses pattern from data" {
 
 test "toolEnvelopePrimary: bash truncates stdout to 64 chars" {
     const allocator = testing.allocator;
-    const long_output = "a" ** 200;
+    const long_output: [200]u8 = @splat('a');
     const content = try std.fmt.allocPrint(allocator, "{{\"tool\":\"bash\",\"parameters\":{{}},\"success\":true,\"data\":{{\"stdout\":\"{s}\"}},\"error\":null,\"v\":1}}", .{long_output});
     defer allocator.free(content);
     var env = tryParseToolEnvelope(allocator, content) orelse return error.UnexpectedNull;
@@ -229,7 +229,7 @@ test "toolEnvelopePrimary: bash truncates stdout to 64 chars" {
 
 test "toolEnvelopePrimary: command truncates stdout to 64 chars" {
     const allocator = testing.allocator;
-    const long_output = "a" ** 200;
+    const long_output: [200]u8 = @splat('a');
     const content = try std.fmt.allocPrint(allocator, "{{\"tool\":\"command\",\"parameters\":{{}},\"success\":true,\"data\":{{\"stdout\":\"{s}\"}},\"error\":null,\"v\":1}}", .{long_output});
     defer allocator.free(content);
     var env = tryParseToolEnvelope(allocator, content) orelse return error.UnexpectedNull;

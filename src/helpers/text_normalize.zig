@@ -53,7 +53,6 @@ pub fn implementationOnly(allocator: std.mem.Allocator, source: []const u8) ![]u
     return try allocator.dupe(u8, source[0..end]);
 }
 
-
 // ─── Tests for the helper itself ────────────────────────────────────────────
 
 test "normalizeLineEndings: LF input unchanged" {

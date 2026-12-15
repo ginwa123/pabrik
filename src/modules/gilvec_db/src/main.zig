@@ -9,7 +9,6 @@ pub fn main(init: std.process.Init) !void {
 
     _ = allocator;
     _ = io;
-
 }
 
 test "simple test" {

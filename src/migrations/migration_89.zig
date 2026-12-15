@@ -20,14 +20,16 @@ pub const Migration089AuthSessions = struct {
             \\    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             \\    expires_at TIMESTAMP NOT NULL,
             \\    last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            ++ comptime dialect.foreignKey("FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE") ++
+        ++ comptime dialect.foreignKey("FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE") ++
             \\)
         , &[_][]const u8{});
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id)",
             &[_][]const u8{},
         );
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires ON auth_sessions(expires_at)",
             &[_][]const u8{},
         );

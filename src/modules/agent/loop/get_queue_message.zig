@@ -106,9 +106,7 @@ fn seedMsg(
     image: []const u8,
     created_at: []const u8,
 ) !void {
-    try db.exec(testing.allocator,
-        "INSERT INTO session_queue_messages (id, session_id, message, image_url, created_at) VALUES (?, ?, ?, ?, ?)",
-        &.{ id, session, msg, image, created_at });
+    try db.exec(testing.allocator, "INSERT INTO session_queue_messages (id, session_id, message, image_url, created_at) VALUES (?, ?, ?, ?, ?)", &.{ id, session, msg, image, created_at });
 }
 
 test "getQueueMessages returns null when the queue is empty" {

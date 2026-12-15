@@ -170,4 +170,3 @@ test "workspaceGetError DbErrorInfo shape is plain" {
     const info: DbErrorInfo = .{ .sqlite_message = "no such column: foo" };
     try testing.expectEqualStrings("no such column: foo", info.sqlite_message);
 }
-

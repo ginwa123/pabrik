@@ -47,7 +47,8 @@ test "Migration122 leaves a pre-existing document at position 0 so the sidebar k
     defer ctx.threaded.deinit();
     const db = &ctx.db;
 
-    try db.exec(alloc,
+    try db.exec(
+        alloc,
         "INSERT INTO documents (id, workspace_id, title) VALUES ('doc_old', 'ws_1', 'Old')",
         &[_][]const u8{},
     );

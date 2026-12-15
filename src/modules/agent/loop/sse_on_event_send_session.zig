@@ -16,11 +16,7 @@ pub const OnEventInputSessions = struct {
     git_worktree_cwd: []const u8 = "",
 };
 
-pub fn onEventSendSessions(
-    allocator: std.mem.Allocator,
-    event_bus: *event_bus_mod.EventBus,
-    input: OnEventInputSessions
-    ) !void {
+pub fn onEventSendSessions(allocator: std.mem.Allocator, event_bus: *event_bus_mod.EventBus, input: OnEventInputSessions) !void {
     if (std.mem.indexOf(u8, input.id, "subagent")) |_| {
         return;
     }

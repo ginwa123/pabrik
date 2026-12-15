@@ -67,8 +67,8 @@ const Registry = struct {
     lock: std.atomic.Mutex = .unlocked,
     count: usize = 0,
     keys: [max_listeners][max_path_bytes]u8 = undefined,
-    lens: [max_listeners]usize = [_]usize{0} ** max_listeners,
-    fds: [max_listeners]linux.fd_t = [_]linux.fd_t{-1} ** max_listeners,
+    lens: [max_listeners]usize = @splat(0),
+    fds: [max_listeners]linux.fd_t = @splat(-1),
 
     fn lockIt(self: *@This()) void {
         while (!self.lock.tryLock()) std.atomic.spinLoopHint();
@@ -145,7 +145,7 @@ fn bindListener(allocator: std.mem.Allocator, key: []const u8, agent: []const u8
         return false;
     }
     const fd: linux.fd_t = @intCast(rc);
-    var addr = SockaddrUn{ .family = unix_af, .path = [_]u8{0} ** 108 };
+    var addr = SockaddrUn{ .family = unix_af, .path = @splat(0) };
     const name = key[0..@min(key.len, 107)];
     @memcpy(addr.path[0..name.len], name);
     const bind_errno = linux.errno(linux.bind(fd, @ptrCast(&addr), @sizeOf(SockaddrUn)));
@@ -403,7 +403,7 @@ fn askTheListener(allocator: std.mem.Allocator, key: []const u8, request: []cons
     if (linux.errno(rc) != .SUCCESS) return error.NoSocket;
     const fd: linux.fd_t = @intCast(rc);
     defer _ = linux.close(fd);
-    var addr = SockaddrUn{ .family = unix_af, .path = [_]u8{0} ** 108 };
+    var addr = SockaddrUn{ .family = unix_af, .path = @splat(0) };
     if (key.len > addr.path.len) return error.PathTooLong;
     @memcpy(addr.path[0..key.len], key);
     if (linux.errno(linux.connect(fd, @ptrCast(&addr), @sizeOf(SockaddrUn))) != .SUCCESS) {

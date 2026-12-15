@@ -60,7 +60,8 @@ fn useCase(
     const handle: agent_db.DbOrTx = .{ .db = db };
 
     // Validate item exists + is an agent.
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT item_type FROM workspace_items WHERE id = ?",
         &[_][]const u8{input.item_id},
     ) catch return error.DatabaseError;
@@ -160,7 +161,8 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // See agent_knowledge_delete.zig for why we re-create workspace_items with the full shape.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
@@ -168,37 +170,45 @@ fn setupDb() !TestCtx {
     // mirror that, or the `content` column (Migration 079) is missing.
 
     // Seed: 1 agent + 2 knowledge rows + 2 enabled tools + 1 disabled tool.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', 'desc')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('know_1', 'ws_item_1', '/tmp/a.md', 'A', 0)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('know_2', 'ws_item_1', '/tmp/b.md', '', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_1', 'ws_item_1', 'bash', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_2', 'ws_item_1', 'read_file', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('at_3', 'ws_item_1', 'write_file', 0)",
         &[_][]const u8{},
     );
 
     // Add a kanban-type workspace_item to verify the ItemNotAgent path.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_kanban', 'ws_1', 'kanban', 'A kanban')",
         &[_][]const u8{},
     );
@@ -296,7 +306,8 @@ test "useCase: returns content field for knowledge rows" {
     defer ctx.db.deinit();
 
     // Seed one inline-content row (position 5 → sorts first under DESC).
-    try ctx.db.exec(testing.allocator,
+    try ctx.db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, content, position) VALUES ('know_inline', 'ws_item_1', '', 'Notes', 'inline body', 5)",
         &[_][]const u8{},
     );
@@ -320,11 +331,13 @@ test "useCase: returns system_prompts ordered position DESC (Migration 080)" {
     defer ctx.db.deinit();
 
     // Seed two prompt rows: sp_low at position 0, sp_high at position 3.
-    try ctx.db.exec(testing.allocator,
+    try ctx.db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_low', 'ws_item_1', 'Low', 'low body', 0)",
         &[_][]const u8{},
     );
-    try ctx.db.exec(testing.allocator,
+    try ctx.db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_high', 'ws_item_1', 'High', 'high body', 3)",
         &[_][]const u8{},
     );

@@ -76,17 +76,17 @@ pub const Cronjob = struct {
 fn checkAndUpdateProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8) !void {
     // Open database connection
     var db: database.Db = .{};
-    
+
     // Convert db_path to null-terminated string
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
-    
+
     try db.init(io, db_path_z);
     defer db.deinit();
 
     // Query all processes with 'running' status
     const query_sql = "SELECT session_id, pid, command, log_path, started_at, status FROM session_background_process WHERE status = 'running'";
-    
+
     var rows = try db.query(allocator, query_sql, &[_][]const u8{});
     defer rows.deinit();
 
@@ -95,41 +95,41 @@ fn checkAndUpdateProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
 
     while (try rows.next()) |row| {
         defer row.deinit(allocator);
-        
+
         checked_count += 1;
-        
+
         // Parse row data
         if (row.values.len < 6) continue;
-        
+
         const session_id = row.values[0];
         const pid_str = row.values[1];
         const command = row.values[2];
         // row.values[3] is log_path - not needed for status check row.values[4] is started_at - not needed for status check
         const current_status = row.values[5];
-        
+
         // Parse PID
         const pid = std.fmt.parseInt(i32, pid_str, 10) catch continue;
-        
+
         // Check current process status
         const process_status = process_checker.checkProcessStatus(pid);
-        
+
         // If status changed from running, update the database
         if (process_status != .running) {
             const new_status = process_checker.statusToString(process_status);
-            
+
             // Update status in database
             const update_sql = "UPDATE session_background_process SET status = ? WHERE session_id = ? AND pid = ?";
-            
+
             const pid_str_update = try std.fmt.allocPrint(allocator, "{d}", .{pid});
             defer allocator.free(pid_str_update);
-            
+
             db.exec(allocator, update_sql, &[_][]const u8{ new_status, session_id, pid_str_update }) catch |err| {
                 std.log.err("Cronjob: Failed to update status for PID {d}: {s}", .{ pid, @errorName(err) });
                 continue;
             };
-            
+
             updated_count += 1;
-            
+
             std.log.info("Cronjob: Process {d} ({s}) changed from '{s}' to '{s}'", .{
                 pid, command, current_status, new_status,
             });
@@ -144,39 +144,39 @@ fn checkAndUpdateProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
 /// Get the status of a specific background process
 pub fn getProcessStatus(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8, session_id: []const u8, pid: i32) !?[]const u8 {
     var db: database.Db = .{};
-    
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
-    
+
     try db.init(io, db_path_z);
     defer db.deinit();
 
     const query_sql = "SELECT status FROM session_background_process WHERE session_id = ? AND pid = ?";
     const pid_str = try std.fmt.allocPrint(allocator, "{d}", .{pid});
     defer allocator.free(pid_str);
-    
+
     const row = try db.queryRow(allocator, query_sql, &[_][]const u8{ session_id, pid_str });
     defer row.deinit(allocator);
-    
+
     if (row.values.len > 0) {
         return try allocator.dupe(u8, row.values[0]);
     }
-    
+
     return null;
 }
 
 /// Get all background processes for a session
 pub fn getSessionProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8, session_id: []const u8) !std.ArrayList(ProcessRecord) {
     var db: database.Db = .{};
-    
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
-    
+
     try db.init(io, db_path_z);
     defer db.deinit();
 
     const query_sql = "SELECT pid, command, log_path, started_at, status FROM session_background_process WHERE session_id = ?";
-    
+
     var rows = try db.query(allocator, query_sql, &[_][]const u8{session_id});
     defer rows.deinit();
 
@@ -190,9 +190,9 @@ pub fn getSessionProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
 
     while (try rows.next()) |row| {
         defer row.deinit(allocator);
-        
+
         if (row.values.len < 5) continue;
-        
+
         const process = ProcessRecord{
             .session_id = try allocator.dupe(u8, session_id),
             .pid = std.fmt.parseInt(i32, row.values[0], 10) catch continue,
@@ -201,7 +201,7 @@ pub fn getSessionProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
             .started_at = std.fmt.parseInt(i64, row.values[3], 10) catch 0,
             .status = try allocator.dupe(u8, row.values[4]),
         };
-        
+
         try processes.append(process);
     }
 
@@ -228,10 +228,10 @@ pub const ProcessRecord = struct {
 /// Clean up completed/stopped processes older than a certain time
 pub fn cleanupOldProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []const u8, older_than_seconds: i64) !usize {
     var db: database.Db = .{};
-    
-    const db_path_z = try allocator.dupeZ(u8, db_path);
+
+    const db_path_z = try allocator.dupeSentinel(u8, db_path, 0);
     defer allocator.free(db_path_z);
-    
+
     try db.init(io, db_path_z);
     defer db.deinit();
 
@@ -242,9 +242,9 @@ pub fn cleanupOldProcesses(allocator: std.mem.Allocator, io: std.Io, db_path: []
     defer allocator.free(cutoff_str);
 
     const delete_sql = "DELETE FROM session_background_process WHERE status != 'running' AND started_at < ?";
-    
+
     try db.exec(allocator, delete_sql, &[_][]const u8{cutoff_str});
-    
+
     // Note: SQLite doesn't return affected rows count easily without additional query For now, we return 0 and the caller can query if needed
     return 0;
 }

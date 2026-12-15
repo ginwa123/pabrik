@@ -133,7 +133,6 @@ pub fn executeSetElementParentToString(
 
 const testing = std.testing;
 
-
 /// Open a fresh in-memory sqlite DB with the v6 design schema.
 fn setupDbAndItem() !struct {
     db: database.Db,
@@ -539,4 +538,3 @@ pub fn execSetElementParent(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecR
     const output = try wrapToolOutput(ctx.allocator, "set_element_parent", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

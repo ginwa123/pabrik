@@ -1,6 +1,7 @@
 //! Skill agent tools: `search_skills` + `use_skill` + `remove_skill` + `add_skill` + `edit_skill` + `set_skill_metadata`.
 
 const std = @import("std");
+const compat = @import("../../../compat.zig");
 const schemas = @import("schemas.zig");
 const ToolProperty = schemas.ToolProperty;
 const ToolParameters = schemas.ToolParameters;
@@ -1840,7 +1841,7 @@ test "schema contract: no skill tool schema or payload carries a directory-shape
         EditSkillJSON,
     }) |T| {
         // `fields` values hold a `type`, so they must be indexed at comptime — hence inline for, not a runtime loop.
-        inline for (@typeInfo(T).@"struct".fields, 0..) |field, i| {
+        inline for (compat.structFields(T), 0..) |field, i| {
             _ = i;
             for (directory_shaped_fields) |f| {
                 if (std.mem.eql(u8, field.name, f)) {
@@ -1876,7 +1877,7 @@ test "schema contract: no skill input accepts a workspace_id" {
         EditSkillInput,
         RemoveSkillInput,
     }) |T| {
-        inline for (@typeInfo(T).@"struct".fields, 0..) |field, i| {
+        inline for (compat.structFields(T), 0..) |field, i| {
             _ = i;
             if (std.mem.eql(u8, field.name, "workspace_id")) {
                 std.debug.print("!! {s} accepts a workspace_id\n", .{@typeName(T)});
@@ -1888,7 +1889,7 @@ test "schema contract: no skill input accepts a workspace_id" {
 
 test "schema contract: use_skill is keyed by name, not by path" {
     // The name IS the handle.
-    inline for (@typeInfo(UseSkillInput).@"struct".fields, 0..) |field, i| {
+    inline for (compat.structFields(UseSkillInput), 0..) |field, i| {
         _ = i;
         if (std.mem.eql(u8, field.name, "path")) {
             std.debug.print("!! UseSkillInput is keyed by path again\n", .{});
@@ -1896,7 +1897,7 @@ test "schema contract: use_skill is keyed by name, not by path" {
         }
     }
     var has_name = false;
-    inline for (@typeInfo(UseSkillInput).@"struct".fields, 0..) |field, i| {
+    inline for (compat.structFields(UseSkillInput), 0..) |field, i| {
         _ = i;
         if (std.mem.eql(u8, field.name, "name")) has_name = true;
     }

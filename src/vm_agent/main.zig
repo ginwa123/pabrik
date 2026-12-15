@@ -30,8 +30,8 @@ const registry_bytes: usize = 4096;
 
 /// The slot bookkeeping PID 1 shares with every connection process: a slot index IS its vsock port, and a fork copies memory, so the page is mapped MAP_SHARED …
 const Registry = struct {
-    tty: [max_ttys]TtySlot = [_]TtySlot{.{}} ** max_ttys,
-    duplex: [max_duplex]DuplexSlot = [_]DuplexSlot{.{}} ** max_duplex,
+    tty: [max_ttys]TtySlot = @splat(.{}),
+    duplex: [max_duplex]DuplexSlot = @splat(.{}),
 };
 
 comptime {
@@ -71,7 +71,7 @@ fn releaseFlag(flag: *u8, host_pid: *i64) void {
 fn processGone(pid: i64) bool {
     if (pid <= 0) return true;
     var status: u32 = 0;
-    const reaped = linux.wait4(@intCast(pid), &status, wno_hang, null);
+    const reaped = linux.wait4(@intCast(pid), @ptrCast(&status), wno_hang, null);
     if (linux.errno(reaped) == .SUCCESS and reaped != 0) return true;
     return linux.errno(linux.syscall2(.kill, @intCast(pid), 0)) == .SRCH;
 }
@@ -334,7 +334,7 @@ fn runExec(conn_fd: linux.fd_t, req: *const ExecRequest) void {
     closeIfOpen(err_pipe[0]);
 
     var status: u32 = 0;
-    _ = linux.wait4(child, &status, 0, null);
+    _ = linux.wait4(child, @ptrCast(&status), 0, null);
     const code: i64 = if (linux.W.IFEXITED(status)) @intCast(linux.W.EXITSTATUS(status)) else -1;
 
     if (timed_out) {
@@ -1114,7 +1114,7 @@ fn ttyFail(status_fd: linux.fd_t, message: []const u8) noreturn {
 /// The shell side of a terminal: its own session, the pty as its controlling terminal, the caller's uid — never root — and the workspace as its cwd.
 fn ttyShellChild(slave_number: u32, cwd: []const u8) noreturn {
     var path_buf: [64]u8 = undefined;
-    const slave_path = std.fmt.bufPrintZ(&path_buf, "{s}{d}", .{ tty_pts_dir, slave_number }) catch linux.exit(127);
+    const slave_path = std.fmt.bufPrintSentinel(&path_buf, "{s}{d}", .{ tty_pts_dir, slave_number }, 0) catch linux.exit(127);
     if (linux.errno(linux.setsid()) != .SUCCESS) linux.exit(127);
     const slave_rc = linux.open(slave_path, .{ .ACCMODE = .RDWR }, 0);
     if (linux.errno(slave_rc) != .SUCCESS) linux.exit(127);
@@ -1146,7 +1146,7 @@ fn ttyKill(master: linux.fd_t, shell_pid: i64) void {
     var status: u32 = 0;
     var i: usize = 0;
     while (i < 50) : (i += 1) {
-        const rc = linux.wait4(@intCast(shell_pid), &status, wno_hang, null);
+        const rc = linux.wait4(@intCast(shell_pid), @ptrCast(&status), wno_hang, null);
         if (linux.errno(rc) == .SUCCESS and rc != 0) break;
         const ts = linux.timespec{ .sec = 0, .nsec = 10 * std.time.ns_per_ms };
         _ = linux.nanosleep(&ts, null);
@@ -1158,7 +1158,7 @@ fn ttyKill(master: linux.fd_t, shell_pid: i64) void {
 fn ttyReplyRead(conn_fd: linux.fd_t, master: linux.fd_t, shell_pid: i64, max_bytes: usize) void {
     var exited = false;
     var status: u32 = 0;
-    const reaped = linux.wait4(@intCast(shell_pid), &status, wno_hang, null);
+    const reaped = linux.wait4(@intCast(shell_pid), @ptrCast(&status), wno_hang, null);
     if (linux.errno(reaped) == .SUCCESS and reaped != 0) exited = true;
     const code: i64 = if (!exited)
         0
@@ -1489,7 +1489,7 @@ fn duplexKill(in_fd: linux.fd_t, out_fd: linux.fd_t, child_pid: i64) void {
     var status: u32 = 0;
     var i: usize = 0;
     while (i < 50) : (i += 1) {
-        const rc = linux.wait4(@intCast(child_pid), &status, wno_hang, null);
+        const rc = linux.wait4(@intCast(child_pid), @ptrCast(&status), wno_hang, null);
         if (linux.errno(rc) == .SUCCESS and rc != 0) break;
         const ts = linux.timespec{ .sec = 0, .nsec = 10 * std.time.ns_per_ms };
         _ = linux.nanosleep(&ts, null);
@@ -1546,7 +1546,7 @@ fn reapWithin(child_pid: i64, budget_ms: u32) ?u32 {
     var waited: u32 = 0;
     while (true) {
         var status: u32 = 0;
-        const reaped = linux.wait4(@intCast(child_pid), &status, wno_hang, null);
+        const reaped = linux.wait4(@intCast(child_pid), @ptrCast(&status), wno_hang, null);
         if (linux.errno(reaped) == .SUCCESS and reaped != 0) return status;
         if (waited >= budget_ms) return null;
         sleepMs(duplex_reap_slice_ms);
@@ -2124,7 +2124,7 @@ fn serveInChild(conn_fd: linux.fd_t, listener_fd: linux.fd_t) i64 {
 fn reapExited() void {
     while (true) {
         var status: u32 = 0;
-        const rc = linux.wait4(-1, &status, wno_hang, null);
+        const rc = linux.wait4(-1, @ptrCast(&status), wno_hang, null);
         if (linux.errno(rc) != .SUCCESS or rc == 0) return;
     }
 }
@@ -2511,7 +2511,7 @@ test "terminal slots claimed in two processes never collide" {
 
     try std.testing.expect(writeBytes(to_child[1], "g"));
     var status: u32 = 0;
-    try std.testing.expectEqual(@as(usize, @intCast(fork_rc)), linux.wait4(@intCast(fork_rc), &status, 0, null));
+    try std.testing.expectEqual(@as(usize, @intCast(fork_rc)), linux.wait4(@intCast(fork_rc), @ptrCast(&status), 0, null));
     for (parent_slots) |index| ttyRelease(index);
 
     var reclaimed: [max_ttys]usize = undefined;
@@ -2556,6 +2556,6 @@ test "a long command on one connection does not hold the next" {
     try std.testing.expectEqualStrings(hello_json, answer);
 
     var status: u32 = 0;
-    try std.testing.expectEqual(@as(usize, @intCast(second_pid)), linux.wait4(@intCast(second_pid), &status, 0, null));
-    try std.testing.expectEqual(@as(usize, @intCast(first_pid)), linux.wait4(@intCast(first_pid), &status, 0, null));
+    try std.testing.expectEqual(@as(usize, @intCast(second_pid)), linux.wait4(@intCast(second_pid), @ptrCast(&status), 0, null));
+    try std.testing.expectEqual(@as(usize, @intCast(first_pid)), linux.wait4(@intCast(first_pid), @ptrCast(&status), 0, null));
 }

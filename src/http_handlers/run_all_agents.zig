@@ -280,20 +280,12 @@ fn setupColumnSchema(ctx: *TestDb) !void {
 /// Seed one column (c1) with three tasks (A idle, B running, C idle).
 fn seedThreeTaskColumn(ctx: *TestDb) !void {
     const alloc = testing.allocator;
-    try ctx.db.exec(alloc,
-        "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)",
-        &.{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES " ++
-            "('task-A', 'A', 'item_1'), ('task-B', 'B', 'item_1'), ('task-C', 'C', 'item_1')",
-        &.{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES " ++
-            "('task-A', 'c1', 0), ('task-B', 'c1', 1), ('task-C', 'c1', 2)",
-        &.{});
-    try ctx.db.exec(alloc,
-        "INSERT INTO worker (id, session_id) VALUES ('w-B', 'task-B')",
-        &.{});
+    try ctx.db.exec(alloc, "INSERT INTO kanban_columns (id, workspace_item_id, name, position) VALUES ('c1', 'item_1', 'todo', 0)", &.{});
+    try ctx.db.exec(alloc, "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES " ++
+        "('task-A', 'A', 'item_1'), ('task-B', 'B', 'item_1'), ('task-C', 'C', 'item_1')", &.{});
+    try ctx.db.exec(alloc, "INSERT INTO kanban (workspace_item_task_id, kanban_column_id, kanban_position) VALUES " ++
+        "('task-A', 'c1', 0), ('task-B', 'c1', 1), ('task-C', 'c1', 2)", &.{});
+    try ctx.db.exec(alloc, "INSERT INTO worker (id, session_id) VALUES ('w-B', 'task-B')", &.{});
 }
 
 /// Fake per-task starter with production guard semantics: consults the real `isTaskRunning` (seeded `worker` row ⇒ skipped), honours a scripted fail-list (⇒ …

@@ -39,7 +39,7 @@ pub const long_call_guard_ms: u32 = 120_000;
 
 pub const Failure = struct {
     code: rpc.FailureCode,
-    message: [failure_message_max]u8 = [_]u8{0} ** failure_message_max,
+    message: [failure_message_max]u8 = @splat(0),
     message_len: usize = 0,
 
     pub fn text(self: *const Failure) []const u8 {
@@ -827,7 +827,7 @@ fn connectUnix(path: []const u8) !linux.fd_t {
     const fd: linux.fd_t = @intCast(rc);
     errdefer _ = linux.close(fd);
 
-    var addr = SockaddrUn{ .family = unix_af, .path = [_]u8{0} ** 108 };
+    var addr = SockaddrUn{ .family = unix_af, .path = @splat(0) };
     @memcpy(addr.path[0..path.len], path);
     if (linux.errno(linux.connect(fd, @ptrCast(&addr), @sizeOf(SockaddrUn))) != .SUCCESS) {
         return Error.ConnectFailed;

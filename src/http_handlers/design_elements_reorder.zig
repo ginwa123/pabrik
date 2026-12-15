@@ -214,14 +214,10 @@ fn setupDb() !struct {
         \\    parent_id TEXT,
         \\    created_at TIMESTAMP, updated_at TIMESTAMP)
     , &.{});
-    try db.exec(alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES ('item_t1', 'ws_t1', 'design', '/tmp')",
-        &.{});
-    try db.exec(alloc,
-        "INSERT INTO design_pages (id, workspace_item_id, name) " ++
-        "VALUES ('page_t1', 'item_t1', 'Test Page')",
-        &.{});
+    try db.exec(alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES ('item_t1', 'ws_t1', 'design', '/tmp')", &.{});
+    try db.exec(alloc, "INSERT INTO design_pages (id, workspace_item_id, name) " ++
+        "VALUES ('page_t1', 'item_t1', 'Test Page')", &.{});
     return .{ .db = db, .threaded = threaded, .alloc = alloc };
 }
 
@@ -233,10 +229,8 @@ fn teardown(s: *@TypeOf(setupDb() catch @panic("setupDb failed in the design_ele
 fn insertEl(alloc: std.mem.Allocator, db: *database.Db, page_id: []const u8, id: []const u8, z: i64) !void {
     const z_str = try std.fmt.allocPrint(alloc, "{d}", .{z});
     defer alloc.free(z_str);
-    try db.exec(alloc,
-        "INSERT INTO design_page_elements " ++
-        "(id, page_id, name, z_index, type) VALUES (?, ?, ?, ?, 'rectangle')",
-        &.{ id, page_id, id, z_str });
+    try db.exec(alloc, "INSERT INTO design_page_elements " ++
+        "(id, page_id, name, z_index, type) VALUES (?, ?, ?, ?, 'rectangle')", &.{ id, page_id, id, z_str });
 }
 
 fn readZ(alloc: std.mem.Allocator, db: *database.Db, id: []const u8) !?i64 {
@@ -284,7 +278,7 @@ test "reorderElements bring_forward swaps the selected element with the next sib
     const result = try design_model.reorderElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
         .mode = .bring_forward,
-        .element_ids = &[_][]const u8{ "b" },
+        .element_ids = &[_][]const u8{"b"},
     });
     defer {
         for (result) |e| design_model.freeElement(s.alloc, e);
@@ -307,7 +301,7 @@ test "reorderElements returns BadElementId when an id does not resolve on the pa
     const result = design_model.reorderElements(s.alloc, &s.db, .{
         .page_id = "page_t1",
         .mode = .bring_to_front,
-        .element_ids = &[_][]const u8{ "nonexistent" },
+        .element_ids = &[_][]const u8{"nonexistent"},
     });
     try testing.expectError(error.BadElementId, result);
 }

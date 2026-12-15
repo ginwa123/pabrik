@@ -133,8 +133,7 @@ fn useCase(
     // Build the SQL string dynamically.
     var sql_buf = std.ArrayList(u8).empty;
     defer sql_buf.deinit(allocator);
-    try sql_buf.appendSlice(
-        allocator,
+    try sql_buf.appendSlice(allocator,
         \\SELECT id, created_at_nano AS created_at, level, kind, message,
         \\       stack, source, line, route_path, session_id, count
         \\FROM logs
@@ -327,7 +326,6 @@ fn nullableInt(v: []const u8) ?i64 {
 const testing = std.testing;
 
 // Behavioural SQL tests These exercise the SAME SQL the use-case runs against an in-memory SQLite DB with the logs table loaded.
-
 
 /// Open a fresh in-memory sqlite DB with the `logs` table loaded.
 fn setupDbWithLogs() !struct {

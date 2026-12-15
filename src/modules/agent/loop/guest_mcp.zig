@@ -290,7 +290,7 @@ fn wireFree(ctx: *anyopaque, body: []u8) void {
 /// `transport` must outlive the returned `Wire`.
 pub fn wireOf(transport: *const Transport) Wire {
     return .{
-        .ctx = @constCast(@ptrCast(transport)),
+        .ctx = @ptrCast(@constCast(transport)),
         .send_fn = wireSend,
         .recv_fn = wireRecv,
         .free_fn = wireFree,

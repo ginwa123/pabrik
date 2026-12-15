@@ -40,8 +40,8 @@ pub fn useCase(
     if (element_id.len == 0) return error.ElementIdRequired;
 
     // Look up the element so we can decide single-element vs cascade.
-    const target = design_model.getElement(allocator, db, element_id) catch
-        |err| switch (err) {
+    const target = design_model.getElement(allocator, db, element_id) catch |err|
+        switch (err) {
             error.ElementNotFound => return error.ElementNotFound,
             else => return error.DbError,
         };
@@ -236,10 +236,8 @@ fn setupTranslateCtx() !TestCtx {
 
     const item_id = try testing_alloc.dupe(u8, "item_translate_test");
     errdefer testing_alloc.free(item_id);
-    try db.exec(testing_alloc,
-        "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
-        "VALUES (?, 'ws_test', 'design', ?)",
-        &.{ item_id, tmpdir_path });
+    try db.exec(testing_alloc, "INSERT INTO workspace_items (id, workspace_id, item_type, path) " ++
+        "VALUES (?, 'ws_test', 'design', ?)", &.{ item_id, tmpdir_path });
 
     const page_id = try design_model.setDesignPage(testing_alloc, &db, .{
         .item_id = item_id,

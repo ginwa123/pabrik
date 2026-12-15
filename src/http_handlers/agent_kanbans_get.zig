@@ -59,7 +59,8 @@ fn useCase(
     }
 
     // Validate item exists + is a kanban.
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT item_type FROM workspace_items WHERE id = ?",
         &[_][]const u8{input.item_id},
     ) catch return error.DatabaseError;
@@ -187,54 +188,65 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // Full-shape workspace_items (see agents_get.zig setupDb comment).
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
     try Migration116.up(&db, testing.allocator);
 
     // Seed: 1 kanban with a configured agent_kanbans row + children.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'kanban', 'My Board')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'kanban', 'board desc')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_1', 'ws_item_1', '/tmp/a.md', 'A', 0)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('kn_2', 'ws_item_1', '', 'Notes', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "UPDATE agent_config_knowledge SET content = 'inline body' WHERE id = 'kn_2'",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('kt_1', 'ws_item_1', 'bash', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('kt_2', 'ws_item_1', 'read_file', 1)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled) VALUES ('kt_3', 'ws_item_1', 'write_file', 0)",
         &[_][]const u8{},
     );
 
     // A second kanban WITHOUT an agent_kanbans row → NotConfigured path.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_bare', 'ws_1', 'kanban', 'Bare Board')",
         &[_][]const u8{},
     );
 
     // An agent-type item to verify the ItemNotKanban path.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_agent', 'ws_1', 'agent', 'An agent')",
         &[_][]const u8{},
     );
@@ -348,11 +360,13 @@ test "useCase: returns system_prompts ordered position DESC" {
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    try ctx.db.exec(testing.allocator,
+    try ctx.db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_low', 'ws_item_1', 'Low', 'low body', 0)",
         &[_][]const u8{},
     );
-    try ctx.db.exec(testing.allocator,
+    try ctx.db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('sp_high', 'ws_item_1', 'High', 'high body', 3)",
         &[_][]const u8{},
     );

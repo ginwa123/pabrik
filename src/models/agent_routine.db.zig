@@ -147,7 +147,8 @@ pub fn exists(allocator: std.mem.Allocator, db: DbOrTx, workspace_item_id: []con
 
 /// Fetch the config row by workspace_item_id. Returns null when absent.
 pub fn getByWorkspaceItemId(allocator: std.mem.Allocator, db: DbOrTx, workspace_item_id: []const u8) !?AgentRoutineRow {
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT id, workspace_item_id, description, COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') FROM agent_configs WHERE workspace_item_id = ? AND item_type = 'routine'",
         &.{workspace_item_id},
     ) catch return null;
@@ -159,7 +160,8 @@ pub fn getByWorkspaceItemId(allocator: std.mem.Allocator, db: DbOrTx, workspace_
 
 /// Update `description` and stamp `updated_at`. Returns the refetched row.
 pub fn updateDescription(allocator: std.mem.Allocator, db: DbOrTx, workspace_item_id: []const u8, description: []const u8) !?AgentRoutineRow {
-    db.exec(allocator,
+    db.exec(
+        allocator,
         "UPDATE agent_configs SET description = COALESCE(CAST(? AS TEXT), ''), updated_at = datetime('now') WHERE workspace_item_id = ? AND item_type = 'routine'",
         &.{ description, workspace_item_id },
     ) catch return null;
@@ -168,7 +170,8 @@ pub fn updateDescription(allocator: std.mem.Allocator, db: DbOrTx, workspace_ite
 
 /// Insert the config row, ignoring a UNIQUE conflict.
 pub fn insertIgnoreDuplicate(allocator: std.mem.Allocator, db: DbOrTx, id: []const u8, workspace_item_id: []const u8) !void {
-    try db.exec(allocator,
+    try db.exec(
+        allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type) VALUES (?, ?, 'routine') ON CONFLICT DO NOTHING",
         &.{ id, workspace_item_id },
     );
@@ -211,7 +214,8 @@ pub fn insertKnowledge(
     const id = try std.fmt.allocPrint(allocator, "arn_{d}", .{ts});
     defer allocator.free(id);
 
-    db.exec(allocator,
+    db.exec(
+        allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, content, position, created_at, updated_at) VALUES (?, ?, COALESCE(CAST(? AS TEXT), ''), COALESCE(CAST(? AS TEXT), ''), COALESCE(CAST(? AS TEXT), ''), COALESCE((SELECT MAX(position) FROM agent_config_knowledge WHERE config_id = ?), -1) + 1, datetime('now'), datetime('now'))",
         &.{ id, routine_id, file_path, label, content, routine_id },
     ) catch return null;
@@ -263,7 +267,8 @@ pub fn updateKnowledge(
 
 /// Delete one knowledge row scoped to its kanban.
 pub fn deleteKnowledge(allocator: std.mem.Allocator, db: DbOrTx, knowledge_id: []const u8, routine_id: []const u8) !void {
-    try db.exec(allocator,
+    try db.exec(
+        allocator,
         "DELETE FROM agent_config_knowledge WHERE id = ? AND config_id = ?",
         &.{ knowledge_id, routine_id },
     );
@@ -279,7 +284,8 @@ pub fn reorderKnowledge(allocator: std.mem.Allocator, db: *database.Db, routine_
         const position: i64 = @intCast(ordered_ids.len - 1 - @as(usize, @intCast(i)));
         var pos_buf: [32]u8 = undefined;
         const pos_str = std.fmt.bufPrint(&pos_buf, "{d}", .{position}) catch "0";
-        tx.exec(allocator,
+        tx.exec(
+            allocator,
             "UPDATE agent_config_knowledge SET position = ?, updated_at = datetime('now') WHERE id = ? AND config_id = ?",
             &.{ pos_str, id, routine_id },
         ) catch return error.UpdateFailed;
@@ -316,7 +322,8 @@ pub fn insertTool(allocator: std.mem.Allocator, db: DbOrTx, routine_id: []const 
     const id = try std.fmt.allocPrint(allocator, "art_{d}", .{ts});
     defer allocator.free(id);
 
-    db.exec(allocator,
+    db.exec(
+        allocator,
         "INSERT INTO agent_config_tools (id, config_id, tool_name, enabled, created_at) VALUES (?, ?, ?, 1, datetime('now'))",
         &.{ id, routine_id, tool_name },
     ) catch return null;
@@ -325,7 +332,8 @@ pub fn insertTool(allocator: std.mem.Allocator, db: DbOrTx, routine_id: []const 
 
 /// Fetch one tool row by id. Returns null when absent.
 pub fn getToolById(allocator: std.mem.Allocator, db: DbOrTx, tool_id: []const u8) !?ToolRow {
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT id, config_id AS routine_id, tool_name, enabled FROM agent_config_tools WHERE id = ?",
         &.{tool_id},
     ) catch return null;
@@ -337,7 +345,8 @@ pub fn getToolById(allocator: std.mem.Allocator, db: DbOrTx, tool_id: []const u8
 
 /// Delete one tool row scoped to its kanban.
 pub fn deleteTool(allocator: std.mem.Allocator, db: DbOrTx, routine_id: []const u8, tool_name: []const u8) !void {
-    try db.exec(allocator,
+    try db.exec(
+        allocator,
         "DELETE FROM agent_config_tools WHERE tool_name = ? AND config_id = ?",
         &.{ tool_name, routine_id },
     );
@@ -373,7 +382,8 @@ pub fn insertSystemPrompt(allocator: std.mem.Allocator, db: DbOrTx, routine_id: 
     const id = try std.fmt.allocPrint(allocator, "arsp_{d}", .{ts});
     defer allocator.free(id);
 
-    db.exec(allocator,
+    db.exec(
+        allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position, created_at, updated_at) VALUES (?, ?, COALESCE(CAST(? AS TEXT), ''), COALESCE(CAST(? AS TEXT), ''), COALESCE((SELECT MAX(position) FROM agent_config_system_prompt WHERE config_id = ?), -1) + 1, datetime('now'), datetime('now'))",
         &.{ id, routine_id, title, content, routine_id },
     ) catch return null;
@@ -422,7 +432,8 @@ pub fn updateSystemPrompt(
 
 /// Delete one system-prompt row scoped to its kanban.
 pub fn deleteSystemPrompt(allocator: std.mem.Allocator, db: DbOrTx, prompt_id: []const u8, routine_id: []const u8) !void {
-    try db.exec(allocator,
+    try db.exec(
+        allocator,
         "DELETE FROM agent_config_system_prompt WHERE id = ? AND config_id = ?",
         &.{ prompt_id, routine_id },
     );
@@ -438,7 +449,8 @@ pub fn reorderSystemPrompts(allocator: std.mem.Allocator, db: *database.Db, rout
         const position: i64 = @intCast(ordered_ids.len - 1 - @as(usize, @intCast(i)));
         var pos_buf: [32]u8 = undefined;
         const pos_str = std.fmt.bufPrint(&pos_buf, "{d}", .{position}) catch "0";
-        tx.exec(allocator,
+        tx.exec(
+            allocator,
             "UPDATE agent_config_system_prompt SET position = ?, updated_at = datetime('now') WHERE id = ? AND config_id = ?",
             &.{ pos_str, id, routine_id },
         ) catch return error.UpdateFailed;

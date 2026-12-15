@@ -306,9 +306,7 @@ fn fetchTaskItemId(
     db: *pabrikcore.database.Db,
     task_id: []const u8,
 ) ![]u8 {
-    var q = try db.query(allocator,
-        "SELECT COALESCE(CAST(workspace_item_id AS TEXT), '') FROM workspace_item_tasks WHERE id = ?",
-        &.{task_id});
+    var q = try db.query(allocator, "SELECT COALESCE(CAST(workspace_item_id AS TEXT), '') FROM workspace_item_tasks WHERE id = ?", &.{task_id});
     defer q.deinit();
 
     const row = (try q.next()) orelse return allocator.dupe(u8, "");

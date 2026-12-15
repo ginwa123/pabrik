@@ -81,7 +81,7 @@ permissions:
   contents: read
 
 env:
-  ZIG_VERSION: 0.16.0
+  ZIG_VERSION: 0.17.1
   FC_BIN: ${{ vars.PABRIK_FC_BIN }}
   GUEST_KERNEL: ${{ vars.PABRIK_GUEST_KERNEL }}
 

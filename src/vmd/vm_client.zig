@@ -154,7 +154,7 @@ pub fn connectUnix(path: []const u8) !linux.fd_t {
     const rc = linux.socket(unix_af, sock_stream | linux.SOCK.CLOEXEC, 0);
     if (linux.errno(rc) != .SUCCESS) return Error.SocketFailed;
     const fd: linux.fd_t = @intCast(rc);
-    var addr = SockaddrUn{ .family = unix_af, .path = [_]u8{0} ** 108 };
+    var addr = SockaddrUn{ .family = unix_af, .path = @splat(0) };
     @memcpy(addr.path[0..path.len], path);
     if (linux.errno(linux.connect(fd, @ptrCast(&addr), @sizeOf(SockaddrUn))) != .SUCCESS) {
         _ = linux.close(fd);
@@ -318,7 +318,7 @@ pub fn waitGone(pid: linux.pid_t, timeout_ms: u32) bool {
     var waited: u32 = 0;
     while (waited < timeout_ms) : (waited += 10) {
         var status: u32 = 0;
-        const rc = linux.wait4(pid, &status, wno_hang, null);
+        const rc = linux.wait4(pid, @ptrCast(&status), wno_hang, null);
         if (linux.errno(rc) == .SUCCESS and rc != 0) return true;
         if (!pidAlive(pid)) return true;
         sleepMs(10);
@@ -442,7 +442,7 @@ pub fn ensureDisk(base: []const u8, disk: []const u8) !void {
         linux.exit(127);
     }
     var status: u32 = 0;
-    _ = linux.wait4(@intCast(child), &status, 0, null);
+    _ = linux.wait4(@intCast(child), @ptrCast(&status), 0, null);
     if (!linux.W.IFEXITED(status) or linux.W.EXITSTATUS(status) != 0) return Error.DiskCloneFailed;
 }
 
@@ -505,7 +505,7 @@ fn runHostTool(candidates: []const []const u8, args: []const [*:0]const u8, path
     for (candidates) |candidate| {
         if (!pathExists(candidate)) continue;
         const tool = cstr(candidate, &tool_buf) orelse return Error.ResizeToolMissing;
-        var argv: [8]?[*:0]const u8 = .{null} ** 8;
+        var argv: [8]?[*:0]const u8 = @splat(null);
         if (args.len + 2 > argv.len) return Error.DiskGrowFailed;
         argv[0] = tool;
         for (args, 0..) |arg, i| argv[i + 1] = arg;
@@ -518,7 +518,7 @@ fn runHostTool(candidates: []const []const u8, args: []const [*:0]const u8, path
             linux.exit(127);
         }
         var status: u32 = 0;
-        _ = linux.wait4(@intCast(child), &status, 0, null);
+        _ = linux.wait4(@intCast(child), @ptrCast(&status), 0, null);
         if (!linux.W.IFEXITED(status)) return Error.DiskGrowFailed;
         return @intCast(linux.W.EXITSTATUS(status));
     }
@@ -603,7 +603,7 @@ pub fn stop(vm: *Vm) void {
     clearPid(vm.layout);
     _ = linux.kill(vm.pid, linux.SIG.KILL);
     var status: u32 = 0;
-    _ = linux.wait4(vm.pid, &status, 0, null);
+    _ = linux.wait4(vm.pid, @ptrCast(&status), 0, null);
 }
 
 // ─── guest protocol over hybrid vsock ────────────────────────────────────
@@ -1326,7 +1326,7 @@ pub const TtyRead = struct {
 /// The guest's own reason for refusing to open a terminal.
 pub const TtyRefusal = struct {
     pub const max = 256;
-    message: [max]u8 = [_]u8{0} ** max,
+    message: [max]u8 = @splat(0),
     len: usize = 0,
 
     pub fn text(self: *const TtyRefusal) []const u8 {

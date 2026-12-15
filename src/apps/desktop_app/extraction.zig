@@ -727,7 +727,8 @@ test "extract: cleanup removes the dir" {
 }
 
 /// Read `subpath` (relative to `dir`) and assert its content equals `expected`.
-fn readBackAndExpect(dir: []const u8, subpath: []const u8, expected: []const u8) !void {    const allocator = testing.allocator;
+fn readBackAndExpect(dir: []const u8, subpath: []const u8, expected: []const u8) !void {
+    const allocator = testing.allocator;
     const full = try std.fs.path.join(allocator, &.{ dir, subpath });
     defer allocator.free(full);
 

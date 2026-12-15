@@ -164,7 +164,8 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // See agent_knowledge_delete.zig for why we re-create workspace_items with the full shape.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
@@ -172,15 +173,18 @@ fn setupDb() !TestCtx {
     // mirror that, or the `content` column (Migration 079) is missing.
 
     // Seed: 1 agent + 1 knowledge row.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('know_1', 'ws_item_1', '/tmp/orig.md', 'Original', 0)",
         &[_][]const u8{},
     );
@@ -390,22 +394,26 @@ fn setupDb_merged() !TestCtx_merged {
     try test_db.openMemory(&db, io);
 
     // Mirror the production schema exactly: workspace_items shape the delete handler's harness established + migrations IN ORDER (076 then 079) — production runs …
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
     try Migration116.up(&db, testing.allocator);
 
     // Seed: 1 agent + 1 FILE-BACKED knowledge row (the case the edit dialog opens on by default).
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_knowledge (id, config_id, file_path, label, position) VALUES ('know_1', 'ws_item_1', '/tmp/orig.md', 'Original', 0)",
         &[_][]const u8{},
     );
@@ -453,7 +461,8 @@ test "functional: file→text switch payload {file_path:'', content} succeeds en
     try testing.expectEqualStrings("Switched", output.knowledge.label);
 
     // And the DB row itself is consistent (refetch independently).
-    var q = try ctx.db.query(alloc,
+    var q = try ctx.db.query(
+        alloc,
         "SELECT file_path, content FROM agent_config_knowledge WHERE id = 'know_1'",
         &[_][]const u8{},
     );
@@ -473,7 +482,8 @@ test "functional: text→file switch payload {file_path, content:''} succeeds en
     defer ctx.db.deinit();
 
     // Seed as INLINE first so we're genuinely switching text→file.
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "UPDATE agent_config_knowledge SET file_path = '', content = 'original inline' WHERE id = 'know_1'",
         &[_][]const u8{},
     );
@@ -503,7 +513,8 @@ test "functional: text→file switch payload {file_path, content:''} succeeds en
     try testing.expectEqualStrings("", output.knowledge.content);
 
     // Independent refetch: content column must be '' not NULL.
-    var q = try ctx.db.query(alloc,
+    var q = try ctx.db.query(
+        alloc,
         "SELECT file_path, content FROM agent_config_knowledge WHERE id = 'know_1'",
         &[_][]const u8{},
     );

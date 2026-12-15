@@ -20,7 +20,7 @@ pub const Migration014AddBackgroundProcess = struct {
             \\    command TEXT NOT NULL,
             \\    log_path TEXT NOT NULL,
             \\    started_at 
-            ++ dialect.epoch_type ++
+        ++ dialect.epoch_type ++
             \\ NOT NULL,
             \\    status TEXT NOT NULL DEFAULT 'running',
             \\    PRIMARY KEY (session_id, pid)

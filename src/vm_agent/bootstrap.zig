@@ -142,7 +142,7 @@ fn exec(path: []const u8) noreturn {
     if (path.len + 1 > path_buf.len) spin();
     @memcpy(path_buf[0..path.len], path);
     path_buf[path.len] = 0;
-    const argv = [_:null]?[*:0]const u8{ @ptrCast(path_buf[0..].ptr) };
+    const argv = [_:null]?[*:0]const u8{@ptrCast(path_buf[0..].ptr)};
     const envp = [_:null]?[*:0]const u8{
         "PATH=/bin:/usr/bin:/sbin:/usr/sbin",
         "HOME=/root",

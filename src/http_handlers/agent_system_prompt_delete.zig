@@ -96,7 +96,8 @@ fn setupDb() !TestCtx {
     try test_db.openMemory(&db, io);
 
     // Migration 076 (Agent Mode) only creates the `agents`, `agent_knowledge`, `agent_tools` tables.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
@@ -105,15 +106,18 @@ fn setupDb() !TestCtx {
     // Production DBs run every migration in order — the harness must mirror that, or the agent_system_prompt table (Migration 080) is missing.
 
     // Seed: 1 workspace_item of type 'agent' + matching agents row + 1 system-prompt row, so the happy-path test has something to delete.
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name) VALUES ('ws_item_1', 'ws_1', 'agent', 'My Agent')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type, description) VALUES ('ws_item_1', 'ws_item_1', 'agent', '')",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "INSERT INTO agent_config_system_prompt (id, config_id, title, content, position) VALUES ('asp_1', 'ws_item_1', 'Persona', 'You are X', 0)",
         &[_][]const u8{},
     );
@@ -126,7 +130,8 @@ fn countPrompts(
     allocator: std.mem.Allocator,
     agent_id: []const u8,
 ) !u32 {
-    var q = try db.query(allocator,
+    var q = try db.query(
+        allocator,
         "SELECT COUNT(*) FROM agent_config_system_prompt WHERE config_id = ?",
         &[_][]const u8{agent_id},
     );

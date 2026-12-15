@@ -27,26 +27,22 @@ const Verdict = skill_evals_db.Verdict;
 
 pub const run_skill_eval_tool = AgentTool{
     .type = "function",
-    .function = .{
-        .name = "run_skill_eval",
-        .description =
-        \\Evaluate the skills this session actually used. Call it ONCE, after you have finished the user's task and before your final message, when you loaded at least one skill with `use_skill`.
-        \\
-        \\Takes no arguments: it reads the record of what this session was offered and what it read, so you cannot (and need not) name the skills. It checks whether the paths, commands and facts each skill names are still true against the code as it is now, and records a verdict for a human to review. You are not the judge.
-        \\
-        \\Cheap and idempotent: evals another session already ran for the same skill content are reused, and a second call in the same session is a no-op rather than a second eval. Skip it when you loaded no skill.
-        ,
-        .parameters = .{
-            .type = "object",
-            .properties = &.{},
-            .required = &.{},
-        },
-        .system_prompt =
-        \\## Skill Evals
-        \\
-        \\Call `run_skill_eval` once, before your final answer, if this session
-        \\loaded a skill. Then report the outcome in one line.
-        \\
+    .function = .{ .name = "run_skill_eval", .description =
+    \\Evaluate the skills this session actually used. Call it ONCE, after you have finished the user's task and before your final message, when you loaded at least one skill with `use_skill`.
+    \\
+    \\Takes no arguments: it reads the record of what this session was offered and what it read, so you cannot (and need not) name the skills. It checks whether the paths, commands and facts each skill names are still true against the code as it is now, and records a verdict for a human to review. You are not the judge.
+    \\
+    \\Cheap and idempotent: evals another session already ran for the same skill content are reused, and a second call in the same session is a no-op rather than a second eval. Skip it when you loaded no skill.
+    , .parameters = .{
+        .type = "object",
+        .properties = &.{},
+        .required = &.{},
+    }, .system_prompt =
+    \\## Skill Evals
+    \\
+    \\Call `run_skill_eval` once, before your final answer, if this session
+    \\loaded a skill. Then report the outcome in one line.
+    \\
     },
 };
 
@@ -650,9 +646,7 @@ fn setupDb() !TestCtx {
 }
 
 fn seedLoaded(alloc: std.mem.Allocator, db: *database.Db, io: std.Io, session_id: []const u8, name: []const u8) !void {
-    const result = try std.fmt.allocPrint(alloc,
-        "{{\"tool\":\"use_skill\",\"success\":true,\"data\":{{\"skill_name\":{f},\"content\":\"body\",\"loaded\":true}},\"error\":null,\"v\":1}}",
-        .{std.json.fmt(name, .{})});
+    const result = try std.fmt.allocPrint(alloc, "{{\"tool\":\"use_skill\",\"success\":true,\"data\":{{\"skill_name\":{f},\"content\":\"body\",\"loaded\":true}},\"error\":null,\"v\":1}}", .{std.json.fmt(name, .{})});
     defer alloc.free(result);
     skill_evals_db.recordSkillToolEvents(alloc, db, null, .{
         .io = io,
@@ -785,11 +779,13 @@ test "an empty skill body is not evaluated as if it were a good one" {
     const io = ctx.threaded.io();
 
     try seedWorkspace(alloc, &ctx.db, "sess_empty_body", "ws_empty");
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO skills (id, workspace_id, content) VALUES ('sk_empty', 'ws_empty', '')",
         &.{},
     );
-    try ctx.db.exec(alloc,
+    try ctx.db.exec(
+        alloc,
         "INSERT INTO skill_metadata (id, skill_id, key, value) VALUES ('sm_empty', 'sk_empty', 'name', 'draft-skill')",
         &.{},
     );
@@ -1071,8 +1067,7 @@ test "a real skill is published as a fact and linked from the result" {
     try testing.expectEqual(@as(u32, 0), out.reused_facts);
 
     // The FACT must exist and be published (not left as a `computing` lease).
-    var fq = try ctx.db.query(alloc,
-        "SELECT verdict_intrinsic, freshness FROM skill_eval_facts", &.{});
+    var fq = try ctx.db.query(alloc, "SELECT verdict_intrinsic, freshness FROM skill_eval_facts", &.{});
     defer fq.deinit();
     const frow = (try fq.next()) orelse return error.RowMissing;
     defer frow.deinit(alloc);
@@ -1080,8 +1075,7 @@ test "a real skill is published as a fact and linked from the result" {
     try testing.expectEqualStrings("3", frow.values[1]);
 
     // And the RESULT must point at it, or the LEFT JOIN loses the evidence.
-    var rq = try ctx.db.query(alloc,
-        "SELECT intrinsic_fact_id, base_content_hash, status FROM skill_eval_results", &.{});
+    var rq = try ctx.db.query(alloc, "SELECT intrinsic_fact_id, base_content_hash, status FROM skill_eval_results", &.{});
     defer rq.deinit();
     const rrow = (try rq.next()) orelse return error.RowMissing;
     defer rrow.deinit(alloc);
@@ -1145,8 +1139,7 @@ test "a second session reuses the shared fact AND links the result to it" {
     try testing.expectEqualStrings("1", frow.values[0]);
 
     // BOTH results must carry the fact id.
-    var rq = try ctx.db.query(alloc,
-        "SELECT COUNT(*) FROM skill_eval_results WHERE intrinsic_fact_id != ''", &.{});
+    var rq = try ctx.db.query(alloc, "SELECT COUNT(*) FROM skill_eval_results WHERE intrinsic_fact_id != ''", &.{});
     defer rq.deinit();
     const rrow = (try rq.next()) orelse return error.RowMissing;
     defer rrow.deinit(alloc);
@@ -1367,9 +1360,7 @@ test "a result row stores the exact body its base_content_hash was computed from
     defer out.deinit(alloc);
     try testing.expectEqual(@as(u32, 1), out.evaluated);
 
-    var q = try ctx.db.query(alloc,
-        "SELECT COALESCE(CAST(content_at_use AS TEXT), ''), COALESCE(CAST(base_content_hash AS TEXT), ''), COALESCE(CAST(proposed_diff AS TEXT), '') FROM skill_eval_results",
-        &.{});
+    var q = try ctx.db.query(alloc, "SELECT COALESCE(CAST(content_at_use AS TEXT), ''), COALESCE(CAST(base_content_hash AS TEXT), ''), COALESCE(CAST(proposed_diff AS TEXT), '') FROM skill_eval_results", &.{});
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowMissing;
     defer row.deinit(alloc);
@@ -1409,9 +1400,7 @@ test "a result whose body could not be read stores no before" {
     defer out.deinit(alloc);
     try testing.expectEqual(@as(u32, 1), out.needs_human);
 
-    var q = try ctx.db.query(alloc,
-        "SELECT COALESCE(CAST(content_at_use AS TEXT), ''), COALESCE(CAST(base_content_hash AS TEXT), '') FROM skill_eval_results",
-        &.{});
+    var q = try ctx.db.query(alloc, "SELECT COALESCE(CAST(content_at_use AS TEXT), ''), COALESCE(CAST(base_content_hash AS TEXT), '') FROM skill_eval_results", &.{});
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowMissing;
     defer row.deinit(alloc);

@@ -27,14 +27,10 @@ pub const Migration075RenameTimestampColumnsToNanoSuffix = struct {
 
         // 2 index renames — SQLite doesn't have `ALTER INDEX … RENAME TO …`, and the index's auto-generated name doesn't auto- update on the column rename.
         try tx.exec(allocator, "DROP INDEX IF EXISTS idx_logs_created_at", &.{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_logs_created_at_nano ON logs(created_at_nano DESC)",
-            &.{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_logs_created_at_nano ON logs(created_at_nano DESC)", &.{});
 
         try tx.exec(allocator, "DROP INDEX IF EXISTS idx_worker_last_activity", &.{});
-        try tx.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_worker_last_activity_nano ON worker(last_activity_nano DESC)",
-            &.{});
+        try tx.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_worker_last_activity_nano ON worker(last_activity_nano DESC)", &.{});
 
         // Commit the transaction.
         try tx.commit();

@@ -86,7 +86,7 @@ pub fn argvFor(artifacts: Artifacts, socket_path: []const u8, buf: *[max_argv][]
         "--kernel",     artifacts.kernel,
         "--fc",         artifacts.fc,
         "--root",       artifacts.root,
-        "",             "", // the agent, when there is one
+        "", "", // the agent, when there is one
     };
     // The twelve fixed words (the program, the command and five pairs); the two agent slots follow when there is one.
     var len: usize = 12;
@@ -303,11 +303,11 @@ fn spawnDetached(a: std.mem.Allocator, artifacts: Artifacts, socket_path: []cons
     const words = argvFor(artifacts, socket_path, &words_buf);
     const argv = a.allocSentinel(?[*:0]const u8, words.len, null) catch return null;
     for (words, 0..) |word, i| {
-        const copy = a.dupeZ(u8, word) catch return null;
+        const copy = a.dupeSentinel(u8, word, 0) catch return null;
         argv[i] = copy.ptr;
     }
     const log_text = std.fmt.allocPrint(a, "{s}/vmd.log", .{artifacts.root}) catch return null;
-    const log_path = a.dupeZ(u8, log_text) catch return null;
+    const log_path = a.dupeSentinel(u8, log_text, 0) catch return null;
     const envp = [_:null]?[*:0]const u8{ "PATH=/usr/local/bin:/usr/bin:/bin", null };
 
     std.log.info("--saas: launching {s} {s} {s} {s} {s} {s}", .{

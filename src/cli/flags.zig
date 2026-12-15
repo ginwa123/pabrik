@@ -1,6 +1,7 @@
 //! Every command-line flag `pabrik` understands, in one table.
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 
 /// Which command owns a flag.
 pub const Scope = enum { global, db, db_target, service, create_admin, headless };
@@ -498,7 +499,7 @@ pub fn usageLine(comptime f: Flag) []const u8 {
         left = left ++ " " ++ f.value_name;
     }
     comptime var pad: []const u8 = "";
-    if (left.len < 40) pad = " " ** (40 - left.len);
+    if (left.len < 40) pad = &repeat.str(" ", (40 - left.len));
     comptime var right: []const u8 = f.help;
     if (f.default_text.len > 0) right = right ++ " (default: " ++ f.default_text ++ ")";
     return left ++ pad ++ right ++ "\n";

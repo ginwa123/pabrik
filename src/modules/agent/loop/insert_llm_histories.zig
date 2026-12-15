@@ -322,7 +322,7 @@ fn setupHistoryDb() !struct { db: database.Db, threaded: std.Io.Threaded } {
         \\    temperature REAL DEFAULT 0.2,
         \\    is_thinking INTEGER DEFAULT 0,
         \\    created_at_nano 
-        ++ pabrikcore.dialect.epoch_type ++
+    ++ pabrikcore.dialect.epoch_type ++
         \\,
         \\    created_iso TEXT,
         \\    parent_session_id TEXT,

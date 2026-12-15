@@ -681,4 +681,3 @@ pub fn execGroupElements(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResu
     const output = try wrapToolOutput(ctx.allocator, "group_elements", tc.function.arguments, true, null, inner);
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
-

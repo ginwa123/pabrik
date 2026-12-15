@@ -1,6 +1,7 @@
 //! Tag input validation for the kanban task tags feature.
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 
 pub const TagValidationError = error{
     InvalidTags,
@@ -153,14 +154,14 @@ test "validateAndNormalizeTags: rejects tag with forbidden chars" {
 
 test "validateAndNormalizeTags: rejects tag > 50 chars" {
     // Build a 51-char tag and wrap it as a JSON-encoded array.
-    const too_long = "a" ** 51;
+    const too_long = &repeat.str("a", 51);
     const json = try std.mem.concat(testing.allocator, u8, &.{ "[\"", too_long[0..51], "\"]" });
     defer testing.allocator.free(json);
     try testing.expectError(TagValidationError.InvalidTags, validateAndNormalizeTags(testing.allocator, json));
 }
 
 test "validateAndNormalizeTags: accepts tag at exactly 50 chars" {
-    const exactly_50 = "a" ** 50;
+    const exactly_50 = &repeat.str("a", 50);
     const json = try std.mem.concat(testing.allocator, u8, &.{ "[\"", exactly_50[0..50], "\"]" });
     defer testing.allocator.free(json);
     const result = try validateAndNormalizeTags(testing.allocator, json);

@@ -17,8 +17,7 @@ pub const Migration061FixCreatedIsoYear = struct {
         // UPDATE WHERE clause matches three categories: 1. created_iso IS NULL 2. created_iso = '' 3. created_iso has a year that doesn't match any plausible …
         const from_epoch = try dialect.epochToText(allocator, "substr(CAST(created_at AS TEXT), 1, 10)");
         defer allocator.free(from_epoch);
-        const backfill = try std.fmt.allocPrint(
-            allocator,
+        const backfill = try std.fmt.allocPrint(allocator,
             \\UPDATE llm_history
             \\SET created_iso = CASE
             \\    WHEN COALESCE(CAST(created_at AS TEXT), '') = ''

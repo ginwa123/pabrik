@@ -7,7 +7,6 @@ const database = pabrikcore.database;
 pub const MAX_SIBLING_ITEMS: u32 = 20;
 pub const MAX_TASKS_PER_ITEM: u32 = 5;
 
-
 pub fn makeWorkspaceContext(
     allocator: std.mem.Allocator,
     db: *database.Db,

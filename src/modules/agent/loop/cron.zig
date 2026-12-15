@@ -16,7 +16,7 @@ const day_ns: i128 = 24 * hour_ns;
 const search_horizon_steps: u32 = 8 * 366 * (1 + 24 + 60);
 
 pub const Field = struct {
-    values: [64]bool = .{false} ** 64,
+    values: [64]bool = @splat(false),
     star: bool = false,
 
     pub fn match(self: *const Field, value: u8) bool {

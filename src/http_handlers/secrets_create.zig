@@ -1,6 +1,7 @@
 //! `POST /api/workspaces/:workspace_id/secrets`.
 
 const std = @import("std");
+const repeat = @import("../repeat.zig");
 const pabrikcore = @import("pabrikcore");
 const test_db = pabrikcore.test_db;
 const gserverz = pabrikcore.gserverz;
@@ -293,7 +294,7 @@ test "useCase: a description over the cap is a 400 and writes nothing" {
             .body = .{
                 .name = "GITHUB_TOKEN",
                 .value = "ghp_x",
-                .description = "a" ** (secrets_store.MAX_DESCRIPTION_LEN + 1),
+                .description = &repeat.str("a", (secrets_store.MAX_DESCRIPTION_LEN + 1)),
             },
         }),
     );
@@ -372,7 +373,7 @@ test "useCase: a name the placeholder grammar cannot spell is InvalidName, a 400
     defer ctx.threaded.deinit();
     defer ctx.db.deinit();
 
-    for ([_][]const u8{ "has space", "has.dot", "brace{", "slash/one", "a" ** 65 }) |bad| {
+    for ([_][]const u8{ "has space", "has.dot", "brace{", "slash/one", &repeat.str("a", 65) }) |bad| {
         try testing.expectError(
             error.InvalidName,
             useCase(alloc, &ctx.db, .{ .workspace_id = "ws_1", .body = .{ .name = bad, .value = "v" } }),

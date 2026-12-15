@@ -56,7 +56,8 @@ pub fn diff(allocator: Allocator, before: []const u8, after: []const u8) !DiffRe
     while (i > 0 or j > 0) {
         const kind: Kind = blk: {
             if (i > 0 and j > 0 and before[i - 1] == after[j - 1]) {
-                i -= 1; j -= 1;
+                i -= 1;
+                j -= 1;
                 break :blk .eq;
             } else if (j > 0 and (i == 0 or dp[i * (m + 1) + (j - 1)] >= dp[(i - 1) * (m + 1) + j])) {
                 j -= 1;
@@ -78,15 +79,15 @@ pub fn diff(allocator: Allocator, before: []const u8, after: []const u8) !DiffRe
                     .kind = k,
                     .text = switch (k) {
                         .eq, .delete => before[buf_start_b..buf_end_b],
-                        .insert      => after[buf_start_a..buf_end_a],
+                        .insert => after[buf_start_a..buf_end_a],
                     },
                 });
             }
             buf_kind = kind;
             buf_start_b = i;
-            buf_end_b   = if (kind == .eq or kind == .delete) i + 1 else i;
+            buf_end_b = if (kind == .eq or kind == .delete) i + 1 else i;
             buf_start_a = j;
-            buf_end_a   = if (kind == .eq or kind == .insert) j + 1 else j;
+            buf_end_a = if (kind == .eq or kind == .insert) j + 1 else j;
         }
     }
 
@@ -96,7 +97,7 @@ pub fn diff(allocator: Allocator, before: []const u8, after: []const u8) !DiffRe
             .kind = k,
             .text = switch (k) {
                 .eq, .delete => before[buf_start_b..buf_end_b],
-                .insert      => after[buf_start_a..buf_end_a],
+                .insert => after[buf_start_a..buf_end_a],
             },
         });
     }
@@ -149,7 +150,8 @@ pub fn diffLines(
     var j: usize = m;
     while (i > 0 or j > 0) {
         if (i > 0 and j > 0 and std.mem.eql(u8, before_lines[i - 1], after_lines[j - 1])) {
-            i -= 1; j -= 1;
+            i -= 1;
+            j -= 1;
             try ops.append(allocator, .{ .kind = .eq, .bi = i, .ai = j });
         } else if (j > 0 and (i == 0 or dp[i * (m + 1) + (j - 1)] >= dp[(i - 1) * (m + 1) + j])) {
             j -= 1;
@@ -173,8 +175,8 @@ pub fn diffLines(
 
         // Collect the line slice for this chunk
         const lines = switch (kind) {
-            .eq, .delete => before_lines[ops.items[start].bi..ops.items[idx - 1].bi + 1],
-            .insert      => after_lines[ops.items[start].ai..ops.items[idx - 1].ai + 1],
+            .eq, .delete => before_lines[ops.items[start].bi .. ops.items[idx - 1].bi + 1],
+            .insert => after_lines[ops.items[start].ai .. ops.items[idx - 1].ai + 1],
         };
         try chunks.append(allocator, .{ .kind = kind, .lines = lines });
     }
@@ -204,9 +206,13 @@ pub fn formatAnsi(allocator: Allocator, result: DiffResult) ![]const u8 {
     errdefer out.deinit(allocator);
 
     for (result.chunks) |c| {
-        const prefix: u8 = switch (c.kind) { .eq => ' ', .insert => '+', .delete => '-' };
+        const prefix: u8 = switch (c.kind) {
+            .eq => ' ',
+            .insert => '+',
+            .delete => '-',
+        };
         const color = switch (c.kind) {
-            .eq     => "\x1b[0m",
+            .eq => "\x1b[0m",
             .insert => "\x1b[32m",
             .delete => "\x1b[31m",
         };
@@ -308,7 +314,11 @@ pub fn formatPlain(allocator: Allocator, result: DiffResult) ![]const u8 {
     errdefer out.deinit(allocator);
 
     for (result.chunks) |c| {
-        const prefix: u8 = switch (c.kind) { .eq => ' ', .insert => '+', .delete => '-' };
+        const prefix: u8 = switch (c.kind) {
+            .eq => ' ',
+            .insert => '+',
+            .delete => '-',
+        };
         try out.append(allocator, prefix);
         try out.append(allocator, ' ');
         try out.appendSlice(allocator, c.text);
@@ -323,7 +333,11 @@ pub fn formatLinesPlain(allocator: Allocator, result: LineDiff) ![]const u8 {
     errdefer out.deinit(allocator);
 
     for (result.chunks) |c| {
-        const prefix: u8 = switch (c.kind) { .eq => ' ', .insert => '+', .delete => '-' };
+        const prefix: u8 = switch (c.kind) {
+            .eq => ' ',
+            .insert => '+',
+            .delete => '-',
+        };
         for (c.lines) |line| {
             try out.append(allocator, prefix);
             try out.append(allocator, ' ');
@@ -466,10 +480,10 @@ test "line diff - modify line" {
 
     const r = try diffLines(std.testing.allocator, bl, al);
     defer r.deinit(std.testing.allocator);
-    
+
     // Should have at least 2 chunks (delete + insert for the modified line)
     try std.testing.expect(r.chunks.len >= 2);
-    
+
     // First chunk should be equal (line1)
     try std.testing.expect(r.chunks[0].kind == .eq);
     // Last chunk should be equal (line3)
@@ -503,10 +517,10 @@ test "line diff - multiline change" {
 
     const r = try diffLines(std.testing.allocator, bl, al);
     defer r.deinit(std.testing.allocator);
-    
+
     // Should have at least 2 chunks (delete + insert)
     try std.testing.expect(r.chunks.len >= 2);
-    
+
     // First chunk should be delete, second should be insert
     try std.testing.expect(r.chunks[0].kind == .delete);
     try std.testing.expect(r.chunks[1].kind == .insert);

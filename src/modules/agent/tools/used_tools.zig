@@ -387,4 +387,3 @@ test "used_tools is offered to the model and resolves to a dispatchable registry
     try exec_testing.expectEqual(@as(usize, 1), entries);
     try exec_testing.expect(tools_equipped.isDispatchableToolName("used_tools"));
 }
-

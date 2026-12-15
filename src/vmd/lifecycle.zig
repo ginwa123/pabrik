@@ -96,7 +96,7 @@ fn realSignal(_: *anyopaque, pid: i32, sig: u8) void {
 /// A child we forked stays a zombie until it is reaped, and a zombie still answers `kill(pid, 0)`, so the reap is part of the liveness answer.
 fn realGone(_: *anyopaque, pid: i32) bool {
     var status: u32 = 0;
-    const rc = linux.wait4(pid, &status, 1, null);
+    const rc = linux.wait4(pid, @ptrCast(&status), 1, null);
     if (linux.errno(rc) == .SUCCESS and rc != 0) return true;
     return !realAlive(undefined, pid);
 }

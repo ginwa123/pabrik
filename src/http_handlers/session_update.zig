@@ -55,7 +55,8 @@ pub fn sessionUpdateHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest
         defer if (stamp_owner) |o| allocator.free(o);
         if (stamp_owner) |o| {
             if (!auth_common.isSharedOwner(o)) {
-                _ = di.db.exec(allocator,
+                _ = di.db.exec(
+                    allocator,
                     "UPDATE sessions SET user_id = ? WHERE id = ? AND (user_id IS NULL OR user_id = '' OR user_id = 'user_system')",
                     &[_][]const u8{ o, session_id },
                 ) catch {};
@@ -89,7 +90,10 @@ pub fn sessionUpdateHandler(ctx: gserverz.HttpContext, req: gserverz.HttpRequest
 
     // NEW (plan 2026-08-29-chat-sidebar-last-human-touched, Task 4): Stamp `sessions.last_human_touched_at_nano` when the user genuinely edits a field (rename / …
     llm_history.updateSessionLastHumanTouchedAt(
-        allocator, sqlite_db, session_id, null,
+        allocator,
+        sqlite_db,
+        session_id,
+        null,
     ) catch |stamp_err| {
         if (root_mod.loggermod.getGlobal()) |logger| {
             logger.warnFmt("session_update: stamp last_human_touched_at failed (non-fatal): {s}", .{@errorName(stamp_err)});

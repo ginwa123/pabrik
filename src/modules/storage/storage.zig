@@ -1,6 +1,11 @@
 //! The object-store seam for document bodies: metadata stays in the `documents` table, the body lives behind this interface, and `documents.content_key` is the …
 
 const std = @import("std");
+fn repeatStr(comptime s: []const u8, comptime n: usize) [s.len * n]u8 {
+    var out: [s.len * n]u8 = undefined;
+    for (0..n) |i| @memcpy(out[i * s.len ..][0..s.len], s);
+    return out;
+}
 
 /// Every failure a backend may report.
 pub const Error = error{
@@ -149,9 +154,9 @@ test "invalidKeyReason: a backslash or NUL byte is rejected" {
 }
 
 test "invalidKeyReason: a key past the length limit is rejected" {
-    const long = "a" ** (MAX_KEY_BYTES + 1);
+    const long = &repeatStr("a", (MAX_KEY_BYTES + 1));
     try testing.expect(invalidKeyReason(long) != null);
-    const at_limit = "a" ** MAX_KEY_BYTES;
+    const at_limit = &repeatStr("a", MAX_KEY_BYTES);
     try testing.expect(invalidKeyReason(at_limit) == null);
 }
 
@@ -166,25 +171,25 @@ test "isSafeSegment: a generated id is safe and a path is not" {
 
 test "documentKey: the key is workspace-prefixed and content-addressed" {
     const alloc = testing.allocator;
-    const digest = "a" ** SHA256_HEX_BYTES;
+    const digest = &repeatStr("a", SHA256_HEX_BYTES);
     const key = try documentKey(alloc, "ws_1", "doc_a", digest);
     defer alloc.free(key);
-    try testing.expectEqualStrings("ws/ws_1/documents/doc_a/" ++ ("a" ** SHA256_HEX_BYTES) ++ ".md", key);
+    try testing.expectEqualStrings("ws/ws_1/documents/doc_a/" ++ (repeatStr("a", SHA256_HEX_BYTES)) ++ ".md", key);
     try testing.expect(invalidKeyReason(key) == null);
 }
 
 test "documentKey: two bodies with different digests get different keys" {
     const alloc = testing.allocator;
-    const first = try documentKey(alloc, "ws_1", "doc_a", "a" ** SHA256_HEX_BYTES);
+    const first = try documentKey(alloc, "ws_1", "doc_a", &repeatStr("a", SHA256_HEX_BYTES));
     defer alloc.free(first);
-    const second = try documentKey(alloc, "ws_1", "doc_a", "b" ** SHA256_HEX_BYTES);
+    const second = try documentKey(alloc, "ws_1", "doc_a", &repeatStr("b", SHA256_HEX_BYTES));
     defer alloc.free(second);
     try testing.expect(!std.mem.eql(u8, first, second));
 }
 
 test "documentKey: a workspace or document id carrying a separator is rejected" {
     const alloc = testing.allocator;
-    const digest = "a" ** SHA256_HEX_BYTES;
+    const digest = &repeatStr("a", SHA256_HEX_BYTES);
     try testing.expectError(error.InvalidKey, documentKey(alloc, "ws/1", "doc_a", digest));
     try testing.expectError(error.InvalidKey, documentKey(alloc, "ws_1", "doc/../a", digest));
     try testing.expectError(error.InvalidKey, documentKey(alloc, "", "doc_a", digest));

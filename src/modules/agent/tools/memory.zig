@@ -1758,12 +1758,14 @@ test "execSaveMemory: empty content surfaces inner error as success=false" {
 
 /// Link a session id to a workspace the deterministic way
 fn linkSessionToWorkspace(alloc: std.mem.Allocator, db: *database.Db, session_id: []const u8, workspace_id: []const u8, item_id: []const u8) !void {
-    try db.exec(alloc,
+    try db.exec(
+        alloc,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name, path) " ++
             "VALUES (?, ?, 'kanban', 'test', ?)",
         &.{ item_id, workspace_id, "/tmp/does-not-match-any-workspace" },
     );
-    try db.exec(alloc,
+    try db.exec(
+        alloc,
         "INSERT INTO workspace_item_tasks (id, name, workspace_item_id) VALUES (?, 't', ?)",
         &.{ session_id, item_id },
     );
@@ -1919,4 +1921,3 @@ test "a workspace_id smuggled into the tool payload is ignored — the session s
     defer peek_id_env.deinit();
     try exec_testing.expect(!peek_id_env.value.object.get("success").?.bool);
 }
-

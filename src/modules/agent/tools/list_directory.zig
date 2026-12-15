@@ -1001,4 +1001,3 @@ test "execListDirectory: non-existent relative path returns an error envelope, n
     // The error names the resolved native path so the LLM can self-correct.
     try exec_testing.expect(std.mem.indexOf(u8, obj.get("error").?.string, missing_dir) != null);
 }
-

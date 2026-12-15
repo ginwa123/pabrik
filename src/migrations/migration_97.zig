@@ -33,12 +33,8 @@ pub const Migration097CreateSkillEvalTables = struct {
         , &[_][]const u8{});
 
         // The unique key IS the claim mechanism: a second writer for the same (skill, content, context) cannot insert, so it reuses instead.
-        try db.exec(allocator,
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_skill_eval_facts ON skill_eval_facts(skill_key, content_hash, context_key)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_skill_eval_facts_skill ON skill_eval_facts(skill_key, computed_at DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE UNIQUE INDEX IF NOT EXISTS uq_skill_eval_facts ON skill_eval_facts(skill_key, content_hash, context_key)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_skill_eval_facts_skill ON skill_eval_facts(skill_key, computed_at DESC)", &[_][]const u8{});
 
         // ── one row per eval invocation ───────────────────────────────────
         try db.exec(allocator,
@@ -70,12 +66,8 @@ pub const Migration097CreateSkillEvalTables = struct {
             \\CREATE UNIQUE INDEX IF NOT EXISTS uq_skill_eval_runs_self_prompt
             \\ON skill_eval_runs(session_id, trigger) WHERE trigger = 'self_prompt'
         , &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_skill_eval_runs_session ON skill_eval_runs(session_id, created_at DESC)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_skill_eval_runs_status ON skill_eval_runs(status, created_at DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_skill_eval_runs_session ON skill_eval_runs(session_id, created_at DESC)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_skill_eval_runs_status ON skill_eval_runs(status, created_at DESC)", &[_][]const u8{});
 
         // ── per-(run, skill) session-relative half ────────────────────────
         try db.exec(allocator,
@@ -104,14 +96,8 @@ pub const Migration097CreateSkillEvalTables = struct {
             \\)
         , &[_][]const u8{});
 
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_skill_eval_results_run ON skill_eval_results(run_id)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_skill_eval_results_skill ON skill_eval_results(skill_key, created_at DESC)",
-            &[_][]const u8{});
-        try db.exec(allocator,
-            "CREATE INDEX IF NOT EXISTS idx_skill_eval_results_session ON skill_eval_results(session_id, created_at DESC)",
-            &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_skill_eval_results_run ON skill_eval_results(run_id)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_skill_eval_results_skill ON skill_eval_results(skill_key, created_at DESC)", &[_][]const u8{});
+        try db.exec(allocator, "CREATE INDEX IF NOT EXISTS idx_skill_eval_results_session ON skill_eval_results(session_id, created_at DESC)", &[_][]const u8{});
     }
 };

@@ -178,7 +178,7 @@ test "logNameValid: a minted name passes, a path or a traversal fails" {
     try testing.expect(!logNameValid(".hidden"));
     try testing.expect(!logNameValid("bg..log"));
     try testing.expect(!logNameValid("bg log"));
-    try testing.expect(!logNameValid(&[_]u8{'a'} ** (max_log_name_len + 1)));
+    try testing.expect(!logNameValid(&@as([max_log_name_len + 1]u8, @splat('a'))));
 }
 
 test "guestJobLogPath: the name alone places the file, and nothing escapes the dir" {
@@ -212,7 +212,7 @@ test "workspaceIdValid: real ids pass, anything path-shaped fails" {
     try testing.expect(!workspaceIdValid("/etc/passwd"));
     try testing.expect(!workspaceIdValid("ws 1"));
     try testing.expect(!workspaceIdValid("ws\u{0000}"));
-    try testing.expect(!workspaceIdValid(&[_]u8{'a'} ** (max_workspace_id_len + 1)));
+    try testing.expect(!workspaceIdValid(&@as([max_workspace_id_len + 1]u8, @splat('a'))));
 }
 
 test "cwdRelValid: only a relative path inside the workspace is accepted" {

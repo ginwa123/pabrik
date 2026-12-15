@@ -110,14 +110,16 @@ fn useCase(
     defer tx.commitOrRollback() catch {};
     errdefer tx.rollback() catch {};
 
-    tx.exec(allocator,
+    tx.exec(
+        allocator,
         "INSERT INTO workspace_items (id, workspace_id, item_type, name, path, position, created_at, updated_at) VALUES (?, ?, 'routine', ?, NULLIF(?, ''), COALESCE((SELECT MAX(position) FROM workspace_items WHERE workspace_id = ?), -1) + 1, datetime('now'), datetime('now'))",
         &.{ item_id, input.workspace_id, trimmed_name, input.body.path, input.workspace_id },
     ) catch return error.DatabaseError;
 
     // COALESCE(NULLIF(?, ''), '') guards the NOT NULL DEFAULT '' columns
     const enabled_str: []const u8 = if (input.body.enabled) "1" else "0";
-    tx.exec(allocator,
+    tx.exec(
+        allocator,
         \\INSERT INTO workspace_routines (id, workspace_item_id, description, instruction, schedule, enabled, next_run_at, cwd)
         \\VALUES (?, ?, COALESCE(NULLIF(?, ''), ''), COALESCE(NULLIF(?, ''), ''), COALESCE(NULLIF(?, ''), ''), ?, ?, COALESCE(NULLIF(?, ''), ''))
     ,
@@ -125,7 +127,8 @@ fn useCase(
     ) catch return error.DatabaseError;
 
     // Seed the agent_routines config row so the RoutineView Agent tab works immediately (mirrors the agent_kanbans seed in workspace_items_create_kanban.zig).
-    tx.exec(allocator,
+    tx.exec(
+        allocator,
         "INSERT INTO agent_configs (id, workspace_item_id, item_type) VALUES (?, ?, 'routine') ON CONFLICT DO NOTHING",
         &.{ item_id, item_id },
     ) catch return error.DatabaseError;
@@ -166,7 +169,8 @@ fn readInsertedPosition(
     db: *pabrikcore.database.Db,
     item_id: []const u8,
 ) i64 {
-    var q = db.query(allocator,
+    var q = db.query(
+        allocator,
         "SELECT position FROM workspace_items WHERE id = ?",
         &.{item_id},
     ) catch return 0;
@@ -236,11 +240,8 @@ pub fn workspaceItemsCreateRoutineHandler(
         .body = parsed,
     }) catch |err| {
         const status: u16 = switch (err) {
-            error.WorkspaceIdRequired, error.MissingBody, error.InvalidJson,
-            error.NameRequired, error.PathRequired, error.EmptyName,
-            error.InvalidSchedule => 400,
-            error.FailedToComputeNextFireTime, error.DatabaseError,
-            error.OutOfMemory => 500,
+            error.WorkspaceIdRequired, error.MissingBody, error.InvalidJson, error.NameRequired, error.PathRequired, error.EmptyName, error.InvalidSchedule => 400,
+            error.FailedToComputeNextFireTime, error.DatabaseError, error.OutOfMemory => 500,
         };
         const message: []const u8 = switch (err) {
             error.WorkspaceIdRequired => "workspace_id required",
@@ -287,11 +288,13 @@ fn setupDb() !TestCtx {
     errdefer db.deinit();
     try test_db.openMemory(&db, io);
 
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_items (id TEXT PRIMARY KEY, workspace_id TEXT, item_type TEXT NOT NULL, name TEXT, path TEXT, position INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
         &[_][]const u8{},
     );
-    try db.exec(testing.allocator,
+    try db.exec(
+        testing.allocator,
         "CREATE TABLE workspace_item_tasks (id TEXT PRIMARY KEY, task_type TEXT NOT NULL DEFAULT 'standard')",
         &[_][]const u8{},
     );

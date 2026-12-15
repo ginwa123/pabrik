@@ -15,7 +15,8 @@ pub const Migration052DropSessionIdFromWorkspaceItemTasks = struct {
         // Drop the redundant `session_id` column on `workspace_item_tasks`.
         try dropColumnIfExists(.{ .db = db }, allocator, "workspace_item_tasks", "session_id");
         // The session_id index (created in Migration 034) is now unused and would just slow writes down.
-        try db.exec(allocator,
+        try db.exec(
+            allocator,
             "DROP INDEX IF EXISTS idx_workspace_item_tasks_session_id",
             &[_][]const u8{},
         );

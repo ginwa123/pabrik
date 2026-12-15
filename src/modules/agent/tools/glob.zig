@@ -2128,7 +2128,6 @@ pub fn execGlob(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResult {
     return ToolExecResult{ .output = output, .output_allocated = true };
 }
 
-
 /// The dispatch probe, faked: the first poll says "cancelled".
 const StopRequested = struct {
     fn isCancelled(_: *const anyopaque) bool {

@@ -1,6 +1,5 @@
 const std = @import("std");
 
-
 /// Decode XML entities produced by the backend's `xmlEscape` (its inverse).
 pub fn xmlUnescape(allocator: std.mem.Allocator, s: []const u8) ![]u8 {
     // Fast path: if there are no `&` at all, no entity can be present — return a dupe so the caller's allocator invariant (always-allocated when diff_view_found is …

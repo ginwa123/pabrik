@@ -1,4 +1,3 @@
-
 const std = @import("std");
 const Sha256 = std.crypto.hash.sha2.Sha256;
 
@@ -50,13 +49,13 @@ pub const FileEntry = struct {
 // Constants
 
 const BINARY_EXTENSIONS = &[_][]const u8{
-    ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2",
-    ".ttf", ".eot", ".zip", ".tar", ".gz", ".bin", ".exe",
-    ".o", ".a", ".so", ".dylib", ".dll",
+    ".png", ".jpg", ".jpeg", ".gif",   ".ico", ".woff", ".woff2",
+    ".ttf", ".eot", ".zip",  ".tar",   ".gz",  ".bin",  ".exe",
+    ".o",   ".a",   ".so",   ".dylib", ".dll",
 };
 
 const DECLARATION_PATTERNS = &[_][]const u8{
-    "fn ", "pub fn ", "const ", "pub const ", "struct ", "pub struct ",
+    "fn ",   "pub fn ",   "const ",     "pub const ", "struct ", "pub struct ",
     "test ", "comptime ", "export fn ", "extern fn ",
 };
 
@@ -174,7 +173,8 @@ pub const GitignoreContext = struct {
         for (self.entries.items) |entry| {
             const basename = std.fs.path.basename(rel_path);
             if (gitignoreGlobMatch(entry.pattern, basename, false) or
-                gitignoreGlobMatch(entry.pattern, rel_path, false)) {
+                gitignoreGlobMatch(entry.pattern, rel_path, false))
+            {
                 return !entry.negated;
             }
         }
@@ -416,9 +416,9 @@ pub fn chunkFile(
 fn isCodeFile(path: []const u8) bool {
     const ext = std.fs.path.extension(path);
     const code_exts = &[_][]const u8{
-        ".zig", ".c", ".cpp", ".h", ".hpp", ".go", ".rs", ".py",
-        ".js", ".ts", ".jsx", ".tsx", ".java", ".cs", ".swift",
-        ".kt", ".scala", ".rb", ".php", ".lua", ".sh", ".bash",
+        ".zig",   ".c",  ".cpp", ".h",   ".hpp",  ".go",   ".rs",    ".py",
+        ".js",    ".ts", ".jsx", ".tsx", ".java", ".cs",   ".swift", ".kt",
+        ".scala", ".rb", ".php", ".lua", ".sh",   ".bash",
     };
     for (code_exts) |code_ext| {
         if (std.mem.eql(u8, ext, code_ext)) return true;
@@ -723,7 +723,7 @@ pub fn loadChunks(allocator: std.mem.Allocator, io: std.Io, dir_path: []const u8
         const path_len = std.mem.readInt(u32, content[offset..][0..4], .little);
         offset += 4;
 
-        const file_path = try allocator.dupe(u8, content[offset..offset + path_len]);
+        const file_path = try allocator.dupe(u8, content[offset .. offset + path_len]);
         offset += path_len;
 
         const start_line = std.mem.readInt(u32, content[offset..][0..4], .little);
@@ -735,7 +735,7 @@ pub fn loadChunks(allocator: std.mem.Allocator, io: std.Io, dir_path: []const u8
         const content_len = std.mem.readInt(u32, content[offset..][0..4], .little);
         offset += 4;
 
-        const chunk_content = try allocator.dupe(u8, content[offset..offset + content_len]);
+        const chunk_content = try allocator.dupe(u8, content[offset .. offset + content_len]);
         offset += content_len;
 
         try chunks.append(allocator, .{
@@ -853,7 +853,7 @@ pub fn loadHashes(allocator: std.mem.Allocator, io: std.Io, dir_path: []const u8
         offset += 4;
 
         var hash: [32]u8 = undefined;
-        @memcpy(&hash, content[offset..offset + 32]);
+        @memcpy(&hash, content[offset .. offset + 32]);
         offset += 32;
 
         try hashes.append(allocator, .{ .chunk_id = chunk_id, .hash = hash });

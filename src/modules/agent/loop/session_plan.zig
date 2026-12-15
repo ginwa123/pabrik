@@ -62,7 +62,6 @@ pub fn savePlan(
         \\UPDATE sessions SET plan_md = ?, plan_updated_at = CURRENT_TIMESTAMP WHERE id = ?
     , &.{ args.content, args.session_id });
 
-
     var q = try db.query(allocator, "SELECT COALESCE(CAST(plan_updated_at AS TEXT), '') FROM sessions WHERE id = ?", &.{args.session_id});
     defer q.deinit();
     const row = (try q.next()) orelse return error.RowNotFoundAfterInsert;
@@ -235,7 +234,6 @@ test "savePlan overwrites the plan the session already carries" {
     const got = try getPlan(allocator, &ctx.db, sid);
     defer allocator.free(got);
     try testing.expectEqualStrings("v2 longer", got);
-
 }
 
 test "savePlan rejects content > 256 KiB with ContentTooLarge" {
