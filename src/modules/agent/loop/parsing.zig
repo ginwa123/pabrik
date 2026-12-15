@@ -18,9 +18,7 @@ pub fn transformLLMHistoryToAgentMessage(allocator: std.mem.Allocator, message: 
     // Handle tool result messages (role == "tool") For tool messages, the tools column contains the tool_call_id string directly.
     if (role == .tool) {
         const text = try stripToolEnvelope(allocator, message.response_content);
-        // A tool's images ride ON its message; each API style then decides where
-        // they go (Anthropic nests them in the tool_result block, OpenAI sends a
-        // text tool message followed by a user image message).
+        // A tool's images ride ON its message; each API style then decides where they go (Anthropic nests them in the tool_result block, OpenAI sends a text tool message followed by a user image message).
         var content_parts: ?[]agent.ContentPart = null;
         if (message.image_urls) |urls| {
             if (urls.len > 0) {

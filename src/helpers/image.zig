@@ -114,8 +114,7 @@ pub fn extractBase64ImageUrls(message: []const u8, allocator: std.mem.Allocator)
 
 // ─── Vision limits, header dimensions, data: URLs and PNG downscaling ─────
 
-/// The longest side a vision model keeps at full fidelity; anything larger is
-/// downscaled before it is sent.
+/// The longest side a vision model keeps at full fidelity; anything larger is downscaled before it is sent.
 pub const max_vision_side: u32 = 1568;
 
 pub const Dimensions = struct {
@@ -144,8 +143,7 @@ pub fn dimensions(bytes: []const u8) ?Dimensions {
     return null;
 }
 
-/// Walk the JPEG marker segments to the first SOF (its height/width are all a
-/// vision caller needs, and it lets a huge file be refused before any decode).
+/// Walk the JPEG marker segments to the first SOF: it carries the height/width, and it lets a huge file be refused before any decode.
 fn jpegDimensions(bytes: []const u8) ?Dimensions {
     var i: usize = 2;
     while (i + 4 <= bytes.len) {
@@ -222,9 +220,7 @@ pub fn splitDataUrl(url: []const u8) ?DataUrl {
     return .{ .mime = mime, .payload = rest[marker + ";base64,".len ..] };
 }
 
-/// Downscale a PNG so its longest side is at most `max_side`, re-encoding it.
-/// Only 8-bit non-interlaced gray / rgb / gray+alpha / rgba is decoded; a shape
-/// this cannot re-encode is refused instead of being sent broken.
+/// Downscale a PNG so its longest side is at most `max_side`, re-encoding it. Only 8-bit non-interlaced gray / rgb / gray+alpha / rgba is decoded; a shape this cannot re-encode is refused instead of being sent broken.
 pub fn resizePng(allocator: std.mem.Allocator, bytes: []const u8, max_side: u32) ![]u8 {
     if (bytes.len < 33 or !std.mem.startsWith(u8, bytes, "\x89PNG\r\n\x1a\n")) return error.InvalidPng;
     if (!std.mem.eql(u8, bytes[12..16], "IHDR")) return error.InvalidPng;
@@ -373,8 +369,7 @@ fn paeth(a: i32, b: i32, c: i32) u8 {
     return @intCast(c);
 }
 
-/// Box-average downscale: every destination pixel is the mean of the source
-/// rectangle it covers, which keeps a screenshot's text legible after shrinking.
+/// Box-average downscale: every destination pixel is the mean of the source rectangle it covers, which keeps a screenshot's text legible after shrinking.
 fn boxDownscale(src: []const u8, sw: u32, sh: u32, channels: usize, dst: []u8, dw: u32, dh: u32) void {
     const w: usize = sw;
     const h: usize = sh;

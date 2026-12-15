@@ -1,10 +1,4 @@
-//! Wire test: the model asks for `read_image` on a local PNG and the next
-//! request carries the picture.
-//!
-//! The stub plays the model: the first turn it requests `read_image`, after
-//! that it answers text. The load-bearing assertion is on the SECOND recorded
-//! request body: the tool result is there, and the image follows it as an
-//! `image_url` part in a user message (OpenAI chat style).
+//! Wire test: the model asks for `read_image` on a local PNG and the next request carries the picture. The stub plays the model (first a tool call, then text); the load-bearing assertion is on the recorded request that carries the tool result, where the image must follow it as an `image_url` part in a user message (OpenAI chat style).
 
 const std = @import("std");
 const testing = std.testing;
@@ -99,11 +93,9 @@ fn serve(stub: *Stub) void {
     }
 }
 
-/// The tool call, once, in reply to a request that advertises `read_image`;
-/// after that (the request carrying the tool result) plain text.
+/// The tool call, once, in reply to a request that advertises `read_image`; after that (the request carrying the tool result) plain text.
 fn shouldServeToolCall(stub: *Stub, body: []const u8) bool {
-    // The real agent turn is the request carrying the user's message; other
-    // upstream traffic (title/probe calls) must not consume the tool call.
+    // The real agent turn is the request carrying the user's message; other upstream traffic (title/probe calls) must not consume the tool call.
     if (std.mem.indexOf(u8, body, "What is in ./test.png?") == null) return false;
     // Once the tool result is in the history, answer text.
     if (std.mem.indexOf(u8, body, TOOL_CALL_ID) != null) return false;
@@ -232,10 +224,7 @@ fn waitForAssistantReply(h: *Harness, session_id: []const u8) ![]u8 {
 
     const deadline = Io.Timestamp.now(io, .awake).toMilliseconds() + POLL_BUDGET_MS;
     while (Io.Timestamp.now(io, .awake).toMilliseconds() < deadline) {
-        // Before the session row is committed the endpoint can 4xx or answer
-        // with an empty body; that is "not yet", not a failure.
-        // The API gzips JSON by default; the harness client does not decompress,
-        // so ask for the identity encoding.
+        // Before the session row is committed the endpoint can 4xx or answer empty ("not yet"), and the API gzips JSON while the harness client does not decompress, so ask for identity encoding.
         var r = h.http(io, .GET, path, .{
             .params = &params,
             .expect = &.{200},
@@ -303,8 +292,7 @@ fn runTurn(h: *Harness, stub: *Stub, session_id: []const u8, ws: []const u8) ![]
     }, .{});
     defer gpa.free(session_body);
     {
-        // The worker runs in the background, so a 500 can still be a healthy
-        // boot with a failed turn that the poll below reports on.
+        // The worker runs in the background, so a 500 can still be a healthy boot with a failed turn that the poll below reports on.
         var r = try h.http(io, .POST, "/api/llm/session", .{ .json_body = session_body, .expect = &.{ 200, 201, 500 } });
         defer r.deinit();
     }
@@ -315,8 +303,7 @@ fn runTurn(h: *Harness, stub: *Stub, session_id: []const u8, ws: []const u8) ![]
 test "read_image: the model calls it and the next request carries the picture" {
     try harness.requirePabrikBin(io, gpa);
 
-    // Registered FIRST so it runs LAST: the recorded bodies are read by the
-    // assertions, and the serve thread must outlive the harness teardown.
+    // Registered FIRST so it runs LAST: the recorded bodies are read by the assertions, and the serve thread must outlive the harness teardown.
     var stub: Stub = .{ .io = io, .port = 0, .server = undefined, .thread = undefined };
 
     var h = try Harness.boot(io, gpa, .{ .stub_llm_profile = true });
@@ -355,8 +342,7 @@ test "read_image: the model calls it and the next request carries the picture" {
         seen.deinit(gpa);
     }
 
-    // Some upstream traffic (title/probe calls) is not the agent turn, so scan
-    // every recorded body for the one that carries THIS tool result back.
+    // Some upstream traffic (title/probe calls) is not the agent turn, so scan every recorded body for the one that carries THIS tool result back.
     var saw_tool = false;
     var saw_image = false;
     for (seen.items) |recorded| {

@@ -5,8 +5,7 @@ const helpers_image = @import("helpers").image;
 
 const AgentTool = schemas.AgentTool;
 
-/// The largest image this tool will read (5 MB). Anything bigger is refused
-/// before it is decoded or sent.
+/// The largest image this tool will read (5 MB); anything bigger is refused before it is decoded or sent.
 pub const max_image_bytes: usize = 5 * 1024 * 1024;
 
 pub const ReadImageInput = struct {
@@ -29,8 +28,7 @@ pub const ReadImageResult = struct {
     }
 };
 
-/// Validate + shape image bytes: supported format, under the size cap, and no
-/// longer than the vision limit on its longest side.
+/// Validate + shape image bytes: supported format, under the size cap, and no longer than the vision limit on its longest side.
 pub fn shapeImage(allocator: std.mem.Allocator, input: []const u8) !ReadImageResult {
     if (input.len > max_image_bytes) return error.ImageTooLarge;
     const mime = helpers_image.sniffImageMime(input) orelse return error.NotAnImage;
@@ -44,9 +42,7 @@ pub fn shapeImage(allocator: std.mem.Allocator, input: []const u8) !ReadImageRes
 
     if (result.dimensions) |d| {
         if (@max(d.width, d.height) > helpers_image.max_vision_side) {
-            // Only PNG can be decoded + re-encoded with what std ships; a
-            // JPEG/WebP/GIF that big is refused with an actionable message
-            // rather than sent oversized or silently truncated.
+            // Only PNG can be decoded + re-encoded with what std ships; a JPEG/WebP/GIF this big is refused with an actionable message rather than sent oversized or silently truncated.
             if (!std.mem.eql(u8, mime, "image/png")) return error.ImageOverVisionLimit;
             const small = try helpers_image.resizePng(allocator, input, helpers_image.max_vision_side);
             result.resized = small;
@@ -126,8 +122,7 @@ pub fn execReadImage(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResult {
     var shaped = shapeImage(ctx.allocator, input) catch |err| return failErr(ctx, tc, err, path_abs);
     defer shaped.deinit(ctx.allocator);
 
-    // The base64 payload is encoded prefix-less; only the data-URL carrier the
-    // agent loop persists (and the providers require) adds `data:<mime>;base64,`.
+    // The base64 payload is encoded prefix-less; only the data-URL carrier the agent loop persists (and the providers require) adds `data:<mime>;base64,`.
     const b64 = try ctx.allocator.alloc(u8, std.base64.standard.Encoder.calcSize(shaped.bytes.len));
     defer ctx.allocator.free(b64);
     _ = std.base64.standard.Encoder.encode(b64, shaped.bytes);
@@ -151,8 +146,7 @@ pub fn execReadImage(ctx: ToolExecContext, tc: agent.ToolCall) !ToolExecResult {
     return .{ .output = output, .output_allocated = true, .image_url = data_url };
 }
 
-/// Read the image through the session's workspace filesystem when it has one
-/// (a guest workspace), else from the host, capped at `max_image_bytes`.
+/// Read the image through the session's workspace filesystem when it has one (a guest workspace), else from the host, capped at `max_image_bytes`.
 fn readImageBytes(ctx: ToolExecContext, path_abs: []const u8) ![]u8 {
     const guest = try workspace_fs.forSession(ctx.allocator, ctx.db, ctx.session_id);
     if (guest) |handle| {

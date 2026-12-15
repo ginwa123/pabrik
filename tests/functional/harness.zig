@@ -48,8 +48,7 @@ fn entropyPrng(io: Io) std.Random.DefaultPrng {
 fn entropySeed(io: Io) u64 {
     // NANOSECONDS, not milliseconds.
     const ts: u64 = @truncate(@as(u96, @bitCast(Io.Timestamp.now(io, .real).toNanoseconds())));
-    // `std.c.getpid` is the portable one: `std.os.linux.getpid` issues the Linux
-    // syscall number, which macOS answers with SIGSYS rather than a pid.
+    // `std.c.getpid` is the portable one: `std.os.linux.getpid` issues the Linux syscall number, which macOS answers with SIGSYS rather than a pid.
     const pid: u64 = if (is_windows) 0 else @intCast(std.c.getpid());
     const seq = seed_counter.fetchAdd(1, .monotonic);
     return (ts << 8) ^ (pid << 32) ^ seq ^ @intFromPtr(&ts);

@@ -493,8 +493,7 @@ const AnthropicToolUse = struct {
     input: std.json.Value,
 };
 
-/// Anthropic's `tool_result.content`: a plain string, or an array of blocks
-/// (text + images) when the tool attached a picture.
+/// Anthropic's `tool_result.content`: a plain string, or an array of blocks (text + images) when the tool attached a picture.
 const AnthropicToolResultContent = union(enum) {
     text: []const u8,
     blocks: []const AnthropicContentBlock,
@@ -1597,9 +1596,7 @@ pub const Agent = struct {
                 };
             } else if (msg.role == .tool) {
                 const tool_text = toolResultString(arena_alloc, msg);
-                // A tool's image belongs INSIDE its tool_result block on
-                // Anthropic (a bare image block in a following user message is
-                // not tied to the call). The text stays the first block.
+                // A tool's image belongs INSIDE its tool_result block on Anthropic (a bare image block in a following user message is not tied to the call); the text stays the first block.
                 var tool_blocks: []AnthropicContentBlock = &.{};
                 var has_image = false;
                 if (msg.content_parts) |parts| {
@@ -1866,9 +1863,7 @@ pub const Agent = struct {
         };
         const backfill_empty_reasoning = self.thinkingEnabled or history_has_reasoning;
 
-        // A tool's images cannot ride on the `tool` role (OpenAI accepts text
-        // there), so each tool message with a picture also emits a user
-        // message right after it carrying only the image parts.
+        // A tool's images cannot ride on the `tool` role (OpenAI accepts text there), so each tool message with a picture also emits a user message right after it carrying only the image parts.
         var extra_image_messages: usize = 0;
         for (params.messages) |msg| {
             if (msg.role != .tool) continue;
@@ -2171,8 +2166,7 @@ pub const Agent = struct {
                 };
                 input_count += 1;
 
-                // `function_call_output` is text-only, so a tool's picture
-                // follows as a user message with input_image parts.
+                // `function_call_output` is text-only, so a tool's picture follows as a user message with input_image parts.
                 if (msg.content_parts) |parts| {
                     var image_count: usize = 0;
                     for (parts) |part| {
@@ -8370,8 +8364,7 @@ test "parse_stream_chunk (default UrlStyle): falls through to OpenAI parser" {
 
 // ─── A tool's image on the wire, per API style ───────────────────────────
 
-/// The AgentMessage `parsing.transformLLMHistoryToAgentMessage` builds for a
-/// tool row whose `image_urls` column is populated.
+/// The AgentMessage `parsing.transformLLMHistoryToAgentMessage` builds for a tool row whose `image_urls` column is populated.
 fn imageToolMessage(allocator: std.mem.Allocator) !AgentMessage {
     const text = try allocator.dupe(u8, "{\"path\":\"/a/shot.png\"}");
     const url = try allocator.dupe(u8, "data:image/png;base64,iVBORw0KGgo=");
