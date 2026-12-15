@@ -1963,11 +1963,11 @@ pub fn build(b: *std.Build) void {
                 desktop_exe.step.dependOn(&cpp_compile.step);
                 desktop_exe.root_module.addObjectFile(.{ .cwd_relative = "vendor/webview/webview.obj" });
                 // Win32 / COM / WebView2 link deps (same as the old shim used).
-                desktop_exe.root_module.linkSystemLibrary("ole32", .{});
-                desktop_exe.root_module.linkSystemLibrary("user32", .{});
+                desktop_exe.root_module.linkSystemLibrary("ole32", .{ .use_pkg_config = .no });
+                desktop_exe.root_module.linkSystemLibrary("user32", .{ .use_pkg_config = .no });
                 // Zig's MinGW (gnu) link line doesn't auto-pull kernel32.dll / ws2_32.dll for raw `extern "kernel32"` / `extern "ws2_32"` decls in Zig code.
-                desktop_exe.root_module.linkSystemLibrary("kernel32", .{});
-                desktop_exe.root_module.linkSystemLibrary("ws2_32", .{});
+                desktop_exe.root_module.linkSystemLibrary("kernel32", .{ .use_pkg_config = .no });
+                desktop_exe.root_module.linkSystemLibrary("ws2_32", .{ .use_pkg_config = .no });
                 // WebView2Loader.lib lives next to pabrik_webview.cpp in the old layout; webview.h includes <WebView2.h> from src/apps/desktop_app/platform/windows/ (NuGet-staged
                 desktop_exe.root_module.addIncludePath(.{
                     .cwd_relative = "src/apps/desktop_app/platform/windows",
@@ -2053,8 +2053,8 @@ pub fn build(b: *std.Build) void {
                     .flags = &.{},
                 });
                 // Win32 / WinSock2 deps for Zig's std extern decls (extraction.zig / subprocess.zig).
-                desktop_exe.root_module.linkSystemLibrary("kernel32", .{});
-                desktop_exe.root_module.linkSystemLibrary("ws2_32", .{});
+                desktop_exe.root_module.linkSystemLibrary("kernel32", .{ .use_pkg_config = .no });
+                desktop_exe.root_module.linkSystemLibrary("ws2_32", .{ .use_pkg_config = .no });
             }
         },
         else => {},
