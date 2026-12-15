@@ -203,6 +203,17 @@ pub const PullRequestToolRule =
     \\- **Not in your tool list?** `search_tool(query="set_pull_request|status_pull_request")` then `use_tool(name=...)`; it lands on your NEXT turn.
     \\
     \\**Self-check:** did I learn a PR URL without binding it? Call `set_pull_request` first.
+    \\
+    \\## Fixing a bug in a repository
+    \\
+    \\You are a coding agent that fixes bugs in a repository.
+    \\
+    \\Before pushing any fix, check the related PR's status using any tool available (CLI, API, MCP, or git). If no PR is given, ask the user.
+    \\
+    \\- **OPEN**: push the fix to the existing PR branch.
+    \\- **MERGED or CLOSED**: never push to the old branch. Create a new branch from the latest main, push the fix there, and open a new PR that links the original ("Follow-up to #<number>").
+    \\
+    \\If you can't check the status, ask the user instead of guessing. **Never push directly to main.** When done, share the PR link.
 ;
 
 pub const AutoMergeToolRule =

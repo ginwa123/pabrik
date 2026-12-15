@@ -13,6 +13,7 @@ pub const withPending = @import("../tools/tools_wrap_output.zig").withPending;
 
 // Re-export every migrated exec function.
 pub const execReadFile = @import("../tools/read_file.zig").execReadFile;
+pub const execReadImage = @import("../tools/read_image.zig").execReadImage;
 pub const execTextReplace = @import("../tools/text_replace.zig").execTextReplace;
 pub const execWriteFile = @import("../tools/write_file.zig").execWriteFile;
 pub const execSearchSkills = @import("../tools/skill_tools.zig").execSearchSkills;

@@ -493,9 +493,23 @@ const AnthropicToolUse = struct {
     input: std.json.Value,
 };
 
+/// Anthropic's `tool_result.content`: a plain string, or an array of blocks
+/// (text + images) when the tool attached a picture.
+const AnthropicToolResultContent = union(enum) {
+    text: []const u8,
+    blocks: []const AnthropicContentBlock,
+
+    pub fn jsonStringify(self: @This(), stringify: *std.json.Stringify) !void {
+        switch (self) {
+            .text => |t| try stringify.write(t),
+            .blocks => |b| try stringify.write(b),
+        }
+    }
+};
+
 const AnthropicToolResult = struct {
     tool_use_id: []const u8,
-    content: []const u8,
+    content: AnthropicToolResultContent,
 };
 
 const AnthropicMessageContent = union(enum) {
@@ -1582,13 +1596,63 @@ pub const Agent = struct {
                     .content = .{ .array = content_blocks },
                 };
             } else if (msg.role == .tool) {
+                const tool_text = toolResultString(arena_alloc, msg);
+                // A tool's image belongs INSIDE its tool_result block on
+                // Anthropic (a bare image block in a following user message is
+                // not tied to the call). The text stays the first block.
+                var tool_blocks: []AnthropicContentBlock = &.{};
+                var has_image = false;
+                if (msg.content_parts) |parts| {
+                    for (parts) |part| {
+                        if (part.image_url != null) {
+                            has_image = true;
+                            break;
+                        }
+                    }
+                }
+                if (has_image) {
+                    tool_blocks = try arena_alloc.alloc(AnthropicContentBlock, 1);
+                    tool_blocks[0] = .{
+                        .text = tool_text,
+                        .tool_use = null,
+                        .tool_result = null,
+                    };
+                    for (msg.content_parts.?) |part| {
+                        const img = part.image_url orelse continue;
+                        const url_str = img.url orelse continue;
+                        tool_blocks = try arena_alloc.realloc(tool_blocks, tool_blocks.len + 1);
+                        if (helpers.image.splitDataUrl(url_str)) |split| {
+                            tool_blocks[tool_blocks.len - 1] = .{
+                                .text = null,
+                                .tool_use = null,
+                                .tool_result = null,
+                                .image = .{
+                                    .source_type = "base64",
+                                    .url_or_data = split.payload,
+                                    .media_type = split.mime,
+                                },
+                            };
+                        } else {
+                            tool_blocks[tool_blocks.len - 1] = .{
+                                .text = null,
+                                .tool_use = null,
+                                .tool_result = null,
+                                .image = .{
+                                    .source_type = "url",
+                                    .url_or_data = url_str,
+                                    .media_type = null,
+                                },
+                            };
+                        }
+                    }
+                }
                 const tool_content = try arena_alloc.alloc(AnthropicContentBlock, 1);
                 tool_content[0] = .{
                     .text = null,
                     .tool_use = null,
                     .tool_result = .{
                         .tool_use_id = msg.tool_call_id orelse "",
-                        .content = msg.content orelse "",
+                        .content = if (has_image) AnthropicToolResultContent{ .blocks = tool_blocks } else AnthropicToolResultContent{ .text = tool_text },
                     },
                 };
                 json_messages[json_message_count] = .{
@@ -1802,8 +1866,23 @@ pub const Agent = struct {
         };
         const backfill_empty_reasoning = self.thinkingEnabled or history_has_reasoning;
 
-        const json_messages = try arena_alloc.alloc(JsonMessage, params.messages.len);
-        for (params.messages, 0..) |msg, i| {
+        // A tool's images cannot ride on the `tool` role (OpenAI accepts text
+        // there), so each tool message with a picture also emits a user
+        // message right after it carrying only the image parts.
+        var extra_image_messages: usize = 0;
+        for (params.messages) |msg| {
+            if (msg.role != .tool) continue;
+            const parts = msg.content_parts orelse continue;
+            for (parts) |part| {
+                if (part.image_url != null) {
+                    extra_image_messages += 1;
+                    break;
+                }
+            }
+        }
+        const json_messages = try arena_alloc.alloc(JsonMessage, params.messages.len + extra_image_messages);
+        var json_message_count: usize = 0;
+        for (params.messages) |msg| {
             var json_tool_calls: ?[]JsonToolCall = null;
             if (msg.tool_calls) |tcs| {
                 const tc_slice = try arena_alloc.alloc(JsonToolCall, tcs.len);
@@ -1845,7 +1924,7 @@ pub const Agent = struct {
                 }
             }
 
-            json_messages[i] = .{
+            json_messages[json_message_count] = .{
                 .role = msg.role.to_str(),
                 .content = if (is_tool_result) boundedToolOutput(arena_alloc, toolResultString(arena_alloc, msg)) else msg.content,
                 .content_parts = json_content_parts,
@@ -1854,6 +1933,34 @@ pub const Agent = struct {
                 // See backfill comment above: null → "" for assistant messages in thinking conversations (satisfies the provider's echo validator); null stays null otherwise so
                 .reasoning_content = msg.reasoning_content orelse (if (backfill_empty_reasoning and msg.role == .assistant) "" else null),
             };
+            json_message_count += 1;
+
+            // The picture travels in the next user message, image-only.
+            if (is_tool_result) {
+                if (msg.content_parts) |parts| {
+                    var image_count: usize = 0;
+                    for (parts) |part| {
+                        if (part.image_url != null) image_count += 1;
+                    }
+                    if (image_count > 0) {
+                        const image_parts = try arena_alloc.alloc(ChatContentPart, image_count);
+                        var k: usize = 0;
+                        for (parts) |part| {
+                            const img = part.image_url orelse continue;
+                            image_parts[k] = .{
+                                .part_type = "image_url",
+                                .image_url = img,
+                            };
+                            k += 1;
+                        }
+                        json_messages[json_message_count] = .{
+                            .role = "user",
+                            .content_parts = image_parts,
+                        };
+                        json_message_count += 1;
+                    }
+                }
+            }
         }
 
         var json_tools: ?[]JsonTool = null;
@@ -1882,7 +1989,7 @@ pub const Agent = struct {
 
         const json_request = JsonRequest{
             .model = self.model,
-            .messages = json_messages,
+            .messages = json_messages[0..json_message_count],
             .temperature = params.temperature orelse self.temperature,
             .max_tokens = params.max_tokens orelse self.maxTokens,
             .stream = stream,
@@ -2063,6 +2170,34 @@ pub const Agent = struct {
                     .output = final_output,
                 };
                 input_count += 1;
+
+                // `function_call_output` is text-only, so a tool's picture
+                // follows as a user message with input_image parts.
+                if (msg.content_parts) |parts| {
+                    var image_count: usize = 0;
+                    for (parts) |part| {
+                        if (part.image_url != null) image_count += 1;
+                    }
+                    if (image_count > 0) {
+                        const contents = try arena_alloc.alloc(ResponsesInputContent, image_count);
+                        var k: usize = 0;
+                        for (parts) |part| {
+                            const img = part.image_url orelse continue;
+                            contents[k] = .{
+                                .content_type = "input_image",
+                                .image_url = img.url orelse "",
+                                .detail = img.detail orelse "auto",
+                            };
+                            k += 1;
+                        }
+                        input_items[input_count] = .{
+                            .item_type = "message",
+                            .role = "user",
+                            .content = contents,
+                        };
+                        input_count += 1;
+                    }
+                }
             }
         }
 
@@ -8231,4 +8366,123 @@ test "parse_stream_chunk (default UrlStyle): falls through to OpenAI parser" {
     const chunk = a.parse_stream_chunk(data, arena.allocator());
     try expectParseAnthropicSse(chunk != null);
     try expectEqualStringsParseAnthropicSse("world", chunk.?.content.?);
+}
+
+// ─── A tool's image on the wire, per API style ───────────────────────────
+
+/// The AgentMessage `parsing.transformLLMHistoryToAgentMessage` builds for a
+/// tool row whose `image_urls` column is populated.
+fn imageToolMessage(allocator: std.mem.Allocator) !AgentMessage {
+    const text = try allocator.dupe(u8, "{\"path\":\"/a/shot.png\"}");
+    const url = try allocator.dupe(u8, "data:image/png;base64,iVBORw0KGgo=");
+    const parts = try allocator.alloc(ContentPart, 2);
+    parts[0] = .{ .part_type = "text", .text = text, .image_url = null };
+    parts[1] = .{ .part_type = "image_url", .text = null, .image_url = .{ .url = url, .detail = null } };
+    return .{
+        .role = .tool,
+        .content = null,
+        .content_parts = parts,
+        .tool_call_id = try allocator.dupe(u8, "call_1"),
+    };
+}
+
+test "buildJsonAnthropicRequest: a tool's image is nested in its tool_result block" {
+    var a: Agent = .init(testing.allocator, std.testing.io);
+    defer a.deinit();
+    a.model = "claude-test";
+    a.UrlStyle = "anthropic";
+    a.thinkingEnabled = false;
+
+    const msg = try imageToolMessage(testing.allocator);
+    defer msg.deinit(testing.allocator);
+    const messages = [_]AgentMessage{msg};
+
+    const body = try a.buildJsonAnthropicRequest(.{ .messages = &messages, .tools = &.{} }, true);
+    defer testing.allocator.free(body);
+
+    try testing.expect(std.mem.indexOf(u8, body, "\"type\":\"tool_result\"") != null);
+    try testing.expect(std.mem.indexOf(u8, body, "\"tool_use_id\":\"call_1\"") != null);
+    // The source is the raw payload, with no `data:` prefix.
+    try testing.expect(std.mem.indexOf(u8, body, "\"type\":\"base64\"") != null);
+    try testing.expect(std.mem.indexOf(u8, body, "\"media_type\":\"image/png\"") != null);
+    try testing.expect(std.mem.indexOf(u8, body, "\"data\":\"iVBORw0KGgo=\"") != null);
+    try testing.expect(std.mem.indexOf(u8, body, "data:image/png;base64,") == null);
+}
+
+test "buildJsonOpenAIRequest: a tool's image follows as an image-only user message" {
+    var a: Agent = .init(testing.allocator, std.testing.io);
+    defer a.deinit();
+    a.model = "gpt-test";
+    a.UrlStyle = "openai";
+
+    const msg = try imageToolMessage(testing.allocator);
+    defer msg.deinit(testing.allocator);
+    const messages = [_]AgentMessage{msg};
+
+    const body = try a.buildJsonOpenAIRequest(.{ .messages = &messages, .tools = &.{} }, true);
+    defer testing.allocator.free(body);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, testing.allocator, body, .{});
+    defer parsed.deinit();
+    const msgs = parsed.value.object.get("messages").?.array;
+    try testing.expectEqual(@as(usize, 2), msgs.items.len);
+
+    try testing.expectEqualStrings("tool", msgs.items[0].object.get("role").?.string);
+    try testing.expectEqualStrings("call_1", msgs.items[0].object.get("tool_call_id").?.string);
+    try testing.expectEqualStrings("{\"path\":\"/a/shot.png\"}", msgs.items[0].object.get("content").?.string);
+
+    try testing.expectEqualStrings("user", msgs.items[1].object.get("role").?.string);
+    const content = msgs.items[1].object.get("content").?.array;
+    try testing.expectEqual(@as(usize, 1), content.items.len);
+    try testing.expectEqualStrings("image_url", content.items[0].object.get("type").?.string);
+    try testing.expectEqualStrings(
+        "data:image/png;base64,iVBORw0KGgo=",
+        content.items[0].object.get("image_url").?.object.get("url").?.string,
+    );
+}
+
+test "buildJsonResponsesRequest: a tool's image follows the function_call_output" {
+    var a = makeResponsesAgentOpenaiResponses(.{});
+    defer a.deinit();
+
+    const msg = try imageToolMessage(testing.allocator);
+    defer msg.deinit(testing.allocator);
+    const messages = [_]AgentMessage{msg};
+
+    var body = try buildAndParseOpenaiResponses(&a, &messages, &.{}, null, null, true);
+    defer freeBodyOpenaiResponses(body);
+
+    const input = body.parsed.value.object.get("input").?.array;
+    try testing.expectEqual(@as(usize, 2), input.items.len);
+    try testing.expectEqualStrings("function_call_output", input.items[0].object.get("type").?.string);
+    try testing.expectEqualStrings("call_1", input.items[0].object.get("call_id").?.string);
+
+    try testing.expectEqualStrings("message", input.items[1].object.get("type").?.string);
+    try testing.expectEqualStrings("user", input.items[1].object.get("role").?.string);
+    const content = input.items[1].object.get("content").?.array;
+    try testing.expectEqual(@as(usize, 1), content.items.len);
+    try testing.expectEqualStrings("input_image", content.items[0].object.get("type").?.string);
+    try testing.expectEqualStrings("data:image/png;base64,iVBORw0KGgo=", content.items[0].object.get("image_url").?.string);
+}
+
+test "parse_stream_chunk (openai): a tool_call delta keeps its id, name and arguments" {
+    var a = Agent.init(testing.allocator, std.testing.io);
+    defer a.deinit();
+    a.UrlStyle = "openai";
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    const data =
+        "{\"id\":\"chatcmpl-stub-toolcall\",\"object\":\"chat.completion.chunk\",\"model\":\"stub-model\"," ++
+        "\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null," ++
+        "\"tool_calls\":[{\"index\":0,\"id\":\"call_read_image_1\",\"type\":\"function\"," ++
+        "\"function\":{\"name\":\"read_image\",\"arguments\":\"{\\\"path\\\":\\\"./test.png\\\",\\\"cwd\\\":\\\"/tmp/ws\\\"}\"}}]}," ++
+        "\"finish_reason\":null}]}";
+    const chunk = a.parse_stream_chunk(data, arena.allocator());
+    try testing.expect(chunk != null);
+    const deltas = chunk.?.tool_calls_delta orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(usize, 1), deltas.len);
+    try testing.expectEqualStrings("call_read_image_1", deltas[0].id.?);
+    try testing.expectEqualStrings("read_image", deltas[0].function_name.?);
+    try testing.expectEqualStrings("{\"path\":\"./test.png\",\"cwd\":\"/tmp/ws\"}", deltas[0].function_arguments.?);
 }

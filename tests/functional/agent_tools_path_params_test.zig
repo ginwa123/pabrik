@@ -10,6 +10,7 @@ const io = testing.io;
 /// Tools that must demand an absolute `cwd` in their published schema.
 const PATH_TOOLS = [_][]const u8{
     "read_file",
+    "read_image",
     "write_file",
     "text_replace",
     "remove_file",
