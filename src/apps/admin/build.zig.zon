@@ -12,7 +12,7 @@
             .path = "../../../zig-pkg/databases-0.0.0-vy-BCPDnBQBx9SeD4EWU-wE_ks6ROCDy1Pb7zB-uTAgL",
         },
         .kabelweb = .{
-            .path = "../../../zig-pkg/kabelweb-0.0.0-vhZamxSvjwDGBGi9V5uqLDKTmYmJc-zjIvtBtKQhe452",
+            .path = "../../../zig-pkg/kabelweb-0.0.0-vhZamyuvjwCVAtzIbppCx1T1kttG7Vdu5NGQc_UsOHJY",
         },
     },
     .paths = .{
