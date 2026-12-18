@@ -270,16 +270,12 @@ const syncSizerToDom = (): void => {
 }
 
 let suppressScrollHandling = false
-/** Let the virtualizer read a programmatic write in the same tick, without re-emitting it to the parent. */
+let inScrollHandler = false
+/** Let the virtualizer read a programmatic write in the same tick: the event dispatched here is the one the write would have produced, and `markProgrammaticScroll` already labelled it. */
 const syncWindowToScrollTop = (): void => {
   const el = containerRef.value
-  if (!el) return
-  suppressScrollHandling = true
-  try {
-    el.dispatchEvent(new Event('scroll'))
-  } finally {
-    suppressScrollHandling = false
-  }
+  if (!el || inScrollHandler) return
+  el.dispatchEvent(new Event('scroll'))
 }
 
 /** Sync the window, then keep the requested position: a stale model must not clamp an explicit scroll command back. */
@@ -437,7 +433,10 @@ const measureRenderedRows = (): void => {
 
   const newAnchorTop = prefixOf(anchorIndex)
   syncSizerToDom()
-  if (preserving) return
+  if (preserving) {
+    settledBottom = bottomScrollTop()
+    return
+  }
   const atBottomTarget = wasAtBottom ? bottomScrollTop() : undefined
   const result = computeAnchorCompensation({
     anchorIndex,
@@ -467,10 +466,14 @@ const measureRenderedRows = (): void => {
       extra: { anchorIndex, oldAnchorTop, newAnchorTop, target, clampedToMax: result.clampedToMax },
     })
   }
-  if (target === prevScrollTop) return
+  if (target === prevScrollTop) {
+    settledBottom = bottomScrollTop()
+    return
+  }
   markProgrammaticScroll()
   el.scrollTop = target
   lastScrollTop.value = target
+  settledBottom = bottomScrollTop()
 }
 
 const remeasure = (): void => {
@@ -490,7 +493,12 @@ const onScroll = (e: Event): void => {
   const dir = st > lastScrollTop.value ? 'down' : 'up'
   lastScrollTop.value = st
   const isProgrammatic = consumeProgrammaticScroll()
-  emit('scroll', st, dir as 'up' | 'down', target, isProgrammatic)
+  inScrollHandler = true
+  try {
+    emit('scroll', st, dir as 'up' | 'down', target, isProgrammatic)
+  } finally {
+    inScrollHandler = false
+  }
 
   if (loadMoreDebounce) clearTimeout(loadMoreDebounce)
   loadMoreDebounce = setTimeout(() => {
