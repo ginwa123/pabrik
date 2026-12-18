@@ -201,8 +201,6 @@ describe('ChatView handleVirtualScroll programmatic guard (static contract)', ()
     // The emit must carry the consumed flag as the 4th arg.
     expect(src).toMatch(/emit\('scroll',\s*st,\s*dir[^,]*,\s*target,\s*isProgrammatic\)/)
     // The compensation write must be marked BEFORE the assignment.
-    expect(src).toMatch(
-      /markProgrammaticScroll\(\)\s*\n\s*containerRef\.value\.scrollTop\s*=\s*result\.newScrollTop/,
-    )
+    expect(src).toMatch(/markProgrammaticScroll\(\)\s*\n\s*el\.scrollTop\s*=\s*target/)
   })
 })

@@ -45,6 +45,7 @@ function getVm(wrapper: ReturnType<typeof mount>) {
   return wrapper.vm as unknown as {
     renderedCount: number
     effectiveRange: { start: number; end: number }
+    modelTotal: number
   }
 }
 
@@ -198,13 +199,8 @@ describe('VirtualScroller adaptive item-height estimation', () => {
     })
     await nextTick()
 
-    // No measurements have run (no scroll, jsdom offsetHeight=0 filtered).
-    const events = wrapper.emitted<[shift: { topSpacer: number; bottomSpacer: number; total: number }]>(
-      'contentShift',
-    )
-    expect(events).toBeTruthy()
-    const last = events![events!.length - 1]![0]
-    expect(last.bottomSpacer).toBeCloseTo(3072, 0)
+    // No measurements have run (no scroll, jsdom offsetHeight=0 filtered): every row is estimated at the 64px prop.
+    expect(getVm(wrapper).modelTotal).toBe(50 * 64)
     wrapper.unmount()
   })
 })
