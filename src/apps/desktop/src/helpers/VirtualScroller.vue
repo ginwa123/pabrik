@@ -269,7 +269,6 @@ const syncSizerToDom = (): void => {
   if (sizer.style.height !== px) sizer.style.height = px
 }
 
-let suppressScrollHandling = false
 let inScrollHandler = false
 /** Let the virtualizer read a programmatic write in the same tick: the event dispatched here is the one the write would have produced, and `markProgrammaticScroll` already labelled it. */
 const syncWindowToScrollTop = (): void => {
@@ -486,7 +485,6 @@ let measureDebounce: ReturnType<typeof setTimeout> | null = null
 let lastScrollEventAt = 0
 
 const onScroll = (e: Event): void => {
-  if (suppressScrollHandling) return
   const target = e.target as HTMLElement
   lastScrollEventAt = Date.now()
   const st = target.scrollTop
