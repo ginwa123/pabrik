@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.2",
+    "@tanstack/vue-virtual": "^3.14.3",
     "@univerjs/preset-docs-core": "^1.4.0",
     "@univerjs/preset-sheets-core": "^1.4.0",
     "@univerjs/presets": "^1.4.0",

@@ -17,6 +17,10 @@ describe('VirtualScroller unmount', () => {
       attachTo: document.body,
     })
     await nextTick()
+    const el = wrapper.element as HTMLElement
+    Object.defineProperty(el, 'clientHeight', { value: 800, configurable: true })
+    Object.defineProperty(el, 'scrollHeight', { value: 8000, configurable: true })
+    el.dispatchEvent(new Event('scroll'))
     expect(vi.getTimerCount()).toBeGreaterThan(0)
 
     wrapper.unmount()

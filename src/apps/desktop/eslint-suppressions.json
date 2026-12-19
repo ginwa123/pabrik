@@ -2830,15 +2830,6 @@
     }
   },
   "src/helpers/VirtualScroller.vue": {
-    "local/no-any-unknown": {
-      "count": 2
-    },
-    "local/no-silent-fallback-catch": {
-      "count": 2
-    },
-    "local/no-try-catch": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
     }
