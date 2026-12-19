@@ -436,7 +436,10 @@ const measureRenderedRows = (): void => {
     settledBottom = bottomScrollTop()
     return
   }
-  const atBottomTarget = wasAtBottom ? bottomScrollTop() : undefined
+  // Re-stick only when the bottom MOVED: re-writing the same one yanked back small wheel-ups.
+  const bottomNow = bottomScrollTop()
+  const bottomMoved = settledBottom === null || Math.abs(bottomNow - settledBottom) >= 1
+  const atBottomTarget = wasAtBottom && bottomMoved ? bottomNow : undefined
   const result = computeAnchorCompensation({
     anchorIndex,
     prevScrollTop,
