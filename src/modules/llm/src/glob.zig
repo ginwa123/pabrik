@@ -4,6 +4,7 @@ const path_validate = @import("path_validate.zig");
 const shell_tool = @import("shell_core.zig");
 const invalidPathReason = path_validate.invalidPathReason;
 const AgentTool = schemas.AgentTool;
+const pabrikcore = @import("pabrikcore");
 const helpers = @import("portable.zig");
 
 /// Cross-platform `/`-separator path concat.
@@ -1070,7 +1071,7 @@ pub const GlobJSON = struct {
 };
 
 pub fn toJSONSuccess(allocator: std.mem.Allocator, result: GlobResult, pattern: []const u8) ![]const u8 {
-    const clean_pattern = try helpers.sanitizeControlChars(allocator, pattern);
+    const clean_pattern = try helpers.sanitize_control_chars(allocator, pattern);
     defer allocator.free(clean_pattern);
 
     var files = std.ArrayList([]const u8).empty;

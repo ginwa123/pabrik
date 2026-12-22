@@ -9,6 +9,7 @@ pub const remove_file = @import("remove_file.zig");
 pub const glob = @import("glob.zig");
 pub const list_directory = @import("list_directory.zig");
 pub const text_replace = @import("text_replace.zig");
+pub const search = @import("search.zig");
 
 const std = @import("std");
 
@@ -37,4 +38,5 @@ test "the file tools expose their portable execute functions" {
     try std.testing.expect(@TypeOf(list_directory.execute_list_directory) != void);
     try std.testing.expect(@TypeOf(text_replace.executeTextReplace) != void);
     try std.testing.expect(@TypeOf(diff.diff) != void);
+    try std.testing.expect(@TypeOf(search.executeSearch) != void);
 }
