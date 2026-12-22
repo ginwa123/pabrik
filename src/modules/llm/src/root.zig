@@ -25,6 +25,12 @@ pub const LogSink = log.LogSink;
 pub const LogLevel = log.LogLevel;
 
 pub const tool = @import("tool.zig");
+pub const tools = @import("tools.zig");
+pub const exec_context = @import("exec_context.zig");
+pub const ExecContext = exec_context.ExecContext;
+pub const FileHooks = exec_context.FileHooks;
+pub const shell_core = @import("shell_core.zig");
+pub const portable = @import("portable.zig");
 pub const file_attachments = @import("file_attachments.zig");
 pub const tool_args_repair = @import("tool_args_repair.zig");
 pub const opencode = @import("opencode.zig");
