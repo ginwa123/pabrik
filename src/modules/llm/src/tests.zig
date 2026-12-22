@@ -131,7 +131,6 @@ test "AgentMessage.deinit frees only what the message owns" {
 
 test "a streaming turn leaks no descriptors" {
     const gpa = testing_allocatorCallStreaming;
-    if (@import("builtin").os.tag == .windows) return error.SkipZigTest;
     var fx = try host_fixture.Fixture.init(gpa);
     defer fx.deinit();
     const prog = try fx.writeProgram("opencode", .{ .stdout = "{\"type\":\"text\",\"part\":{\"text\":\"ok\"}}\n" });
