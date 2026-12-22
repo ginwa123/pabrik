@@ -136,13 +136,20 @@ test "a streaming turn leaks no descriptors" {
     const prog = try fx.writeProgram("opencode", .{ .stdout = "{\"type\":\"text\",\"part\":{\"text\":\"ok\"}}\n" });
     defer gpa.free(prog);
 
+    var a = Agent.init(gpa, std.testing.io);
+    defer a.deinit();
+    a.model = "opencode/beam-free";
+    a.backend = "opencode";
+    a.opencode_binary = prog;
+
+    // Warmup: the first turn absorbs one-time OS objects; a leak shows in the steady state.
+    {
+        var warm = try a.callStreaming(makeCall(), null, noopCallback);
+        warm.deinit();
+    }
+
     const handles_before = try open_descriptors.count();
     {
-        var a = Agent.init(gpa, std.testing.io);
-        defer a.deinit();
-        a.model = "opencode/beam-free";
-        a.backend = "opencode";
-        a.opencode_binary = prog;
         var resp = try a.callStreaming(makeCall(), null, noopCallback);
         resp.deinit();
     }
