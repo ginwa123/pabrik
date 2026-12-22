@@ -56,13 +56,18 @@ const testing = std.testing;
 
 test "resolvePath joins a relative path onto cwd and keeps an absolute one" {
     const a = testing.allocator;
+    // The separator is the host's, so the expectation is built the same way.
     const joined = try resolvePath(a, "/work/tree", "src/main.zig");
     defer a.free(joined);
-    try testing.expectEqualStrings("/work/tree/src/main.zig", joined);
+    const want_joined = try std.fs.path.join(a, &.{ "/work/tree", "src/main.zig" });
+    defer a.free(want_joined);
+    try testing.expectEqualStrings(want_joined, joined);
 
-    const kept = try resolvePath(a, "/work/tree", "/etc/hosts");
+    const absolute = try std.fs.path.resolve(a, &.{"/etc/hosts"});
+    defer a.free(absolute);
+    const kept = try resolvePath(a, "/work/tree", absolute);
     defer a.free(kept);
-    try testing.expectEqualStrings("/etc/hosts", kept);
+    try testing.expectEqualStrings(absolute, kept);
 }
 
 test "ExecContext.log is silent without a sink and reaches one with it" {

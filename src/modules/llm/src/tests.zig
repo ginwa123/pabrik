@@ -31,7 +31,8 @@ const ChunkCounter = struct {
 fn noopCallback(_: ?*anyopaque, _: StreamChunk) void {}
 
 fn makeCall() AgentCall {
-    return .{ .tools = &.{}, .messages = &.{} };
+    // A non-empty turn: the opencode backend refuses an empty prompt.
+    return .{ .tools = &.{}, .messages = &.{.{ .role = .user, .content = "hello" }} };
 }
 
 test "callStreaming with opencode backend streams the CLI reply and its usage" {
