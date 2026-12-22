@@ -80,6 +80,7 @@ export function autoResizeScript(source: string): string {
   return (
     `<script>(function(){
 var REPORT_SOURCE = ${JSON.stringify(source)};
+var retryHandle = null;
 function measure(){
   var de = document.documentElement;
   var body = document.body;
@@ -96,9 +97,25 @@ function measure(){
   if (h <= 0) h = de ? de.offsetHeight : 0;
   return { height: h, width: w };
 }
+// A frame that is mounted but not laid out yet (the virtualizer's first pass, a
+// row that scrolled out of view, a srcdoc written into a zero-size box) measures
+// nothing. Posting that 0 would be dropped by the parent, and nothing would ever
+// ask again -- so retry on the next animation frame instead of reporting. rAF is
+// paused while the frame has no box, which is exactly when there is nothing to
+// measure, so the retry costs nothing while hidden and fires on the first frame
+// that has layout.
+function scheduleRetry(){
+  if (retryHandle) return;
+  var raf = window.requestAnimationFrame || function(cb){ return setTimeout(cb, 16); };
+  retryHandle = raf(function(){
+    retryHandle = null;
+    report();
+  });
+}
 function report(){
   try {
     var box = measure();
+    if (box.height <= 0) { scheduleRetry(); return; }
     parent.postMessage({ source: REPORT_SOURCE, height: box.height, width: box.width }, '*');
   } catch(e) {}
 }
@@ -111,9 +128,14 @@ function init(){
       new MutationObserver(report).observe(document.body, { childList: true, subtree: true });
     } catch(e) {}
   }
-  if (document.body && typeof ResizeObserver !== 'undefined') {
+  if (typeof ResizeObserver !== 'undefined') {
     try {
-      new ResizeObserver(report).observe(document.body);
+      // Root AND body: the root tracks the frame's viewport (the box the parent
+      // sets), the body tracks the content. Observing only the body missed the
+      // moment the frame itself first got a box.
+      var ro = new ResizeObserver(report);
+      ro.observe(document.documentElement);
+      if (document.body) ro.observe(document.body);
     } catch(e) {}
   }
 }
