@@ -48,6 +48,9 @@ pub fn main(init: std.process.Init) !void {
     const environment = init.environ_map;
     const io = init.io;
 
+    // Keep /proc/<pid>/environ (DB conninfo, OIDC secret, master key) out of reach of the uid agent commands run as (PABRIK_AGENT_UID).
+    if (comptime @import("builtin").os.tag == .linux) _ = std.posix.prctl(.SET_DUMPABLE, .{0}) catch 0;
+
     if (try cli_dispatch.dispatchServiceSubcommand(allocator, io, environment, init)) return;
     if (try db_cli.dispatchDbSubcommand(allocator, io, environment, init)) return;
     if (try cli_dispatch.dispatchCreateAdmin(allocator, io, environment, init)) return;

@@ -16,6 +16,7 @@ pub const memories = @import("memories.zig");
 pub const workspace_items = @import("workspace_items.zig");
 pub const mcp_oauth = @import("mcp_oauth.zig");
 pub const oidc = @import("oidc.zig");
+pub const shell_exec = @import("shell_exec.zig");
 pub const compaction = @import("compaction.zig");
 pub const agents = @import("agents.zig");
 
@@ -44,6 +45,8 @@ pub const Command = union(enum) {
     mcp_oauth: args.McpOAuthArgs,
     /// Inspect an OIDC provider (discovery, authorize URL) with no server.
     oidc: args.OidcArgs,
+    /// One command through the agent's sandboxed spawn path.
+    shell_exec: args.ShellExecArgs,
     /// Register an MCP server through the agent tool's own path.
     mcp_add: args.McpAddArgs,
     /// Print the `tools/list` schema the model is shown, for one MCP server or all of them.
@@ -75,6 +78,7 @@ pub fn parseCommand(argv: []const []const u8) args.ParseError!Command {
         .workspace_items => |a| .{ .workspace_items = a },
         .mcp_oauth => |a| .{ .mcp_oauth = a },
         .oidc => |a| .{ .oidc = a },
+        .shell_exec => |a| .{ .shell_exec = a },
         .mcp_add => |a| .{ .mcp_add = a },
         .mcp_tools => |a| .{ .mcp_tools = a },
         .mcp_call => |a| .{ .mcp_call = a },
