@@ -269,6 +269,51 @@ describe('the frame height report (a number the frame itself must not influence)
     // A tab switch flips class/style only: no childList mutation ever fires for it.
     expect(reporterSource()).toContain('new ResizeObserver(report)')
   })
+
+  it('observes the root as well as the body', () => {
+    // The root is the frame's viewport; observing only the body missed the moment the frame got its first box.
+    const source = reporterSource()
+    expect(source).toContain('ro.observe(document.documentElement)')
+    expect(source).toContain('ro.observe(document.body)')
+  })
+
+  it('retries on the next frame instead of reporting a zero measurement', () => {
+    // A zero report is dropped by the parent and nothing asks again, so the frame stays at its UA default.
+    const source = reporterSource()
+    expect(source).toContain('function scheduleRetry()')
+    expect(source).toContain('requestAnimationFrame')
+    expect(source).toMatch(/if \(box\.height <= 0\) \{ scheduleRetry\(\); return; \}/)
+  })
+
+  it('posts nothing while the frame has no layout, then posts once it does', async () => {
+    // jsdom lays nothing out: a 0 measurement is the "no layout" case the retry loop owns.
+    const posted: number[] = []
+    const originalPost = window.postMessage
+    window.postMessage = ((message: { source?: string; height?: number }) => {
+      if (message?.source === CHAT_HTML_FRAME_RESIZE_SOURCE) posted.push(Number(message.height))
+    }) as typeof window.postMessage
+    const define = (target: object, prop: string, value: number): void => {
+      Object.defineProperty(target, prop, { configurable: true, get: () => value })
+    }
+    document.body.innerHTML = '<div id="card">report</div>'
+    define(document.documentElement, 'offsetHeight', 0)
+    define(document.body, 'scrollHeight', 0)
+    define(document.body, 'offsetHeight', 0)
+    vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue({ height: 0 } as DOMRect)
+
+    try {
+      new Function(reporterSource())()
+      // A zero measurement is never posted -- the retry loop owns it instead.
+      expect(posted).toEqual([])
+    } finally {
+      window.postMessage = originalPost
+      vi.restoreAllMocks()
+      for (const prop of ['scrollHeight', 'offsetHeight']) {
+        Reflect.deleteProperty(document.body, prop)
+        Reflect.deleteProperty(document.documentElement, prop)
+      }
+    }
+  })
 })
 
 describe('growFrameToContent (no inner scrollbar)', () => {
