@@ -1,0 +1,194 @@
+const std = @import("std");
+const builtin = @import("builtin");
+const schemas = @import("tool.zig");
+/// The NTSTATUS guard is shared: the LLM controls `path` for EVERY path-taking tool, not just this one, and on Windows a malformed NT name panics the process …
+const path_validate = @import("path_validate.zig");
+const invalidPathReason = path_validate.invalidPathReason;
+const isSep = path_validate.isSep;
+const ToolProperty = schemas.ToolProperty;
+const ToolParameters = schemas.ToolParameters;
+const AgentToolFunction = schemas.AgentToolFunction;
+const AgentTool = schemas.AgentTool;
+
+/// Input structure for remove_file tool
+pub const RemoveFileInput = struct {
+    /// Path to the file or directory to delete.
+    path: []const u8,
+    /// If true, recursively delete directory and all contents inside
+    recursive: bool = false,
+    /// REQUIRED on the wire.
+    cwd: []const u8 = "",
+};
+
+/// Tool definition for remove_file
+pub const remove_file_tool_system_prompt =
+    \\## Remove File Tool — Behavior
+    \\Use `remove_file` to delete a file or directory.
+    \\- `cwd` is REQUIRED: the absolute directory this call works in. A relative `path` resolves against it; an absolute `path` is used as-is.
+    \\- Set `recursive=true` to delete directories with contents. This cannot be undone.
+    \\- Verify the path is correct before deleting.
+    \\
+;
+
+pub const remove_file_tool = AgentTool{
+    .type = "function",
+    .function = .{
+        .name = "remove_file",
+        .description = "Delete a file or directory from the filesystem. Use recursive=true to delete a folder with its contents. Warning: this cannot be undone!",
+        .parameters = .{
+            .type = "object",
+            .properties = &.{
+                .{
+                    .name = "path",
+                    .type = "string",
+                    .description = "Path to the file or directory to delete. Absolute, or relative to `cwd`.",
+                },
+                .{
+                    .name = "cwd",
+                    .type = "string",
+                    .description = "REQUIRED. Absolute directory this call works in; a relative `path` resolves against it. Pass the tree you are editing (your worktree root, NOT the server's directory).",
+                },
+
+                .{
+                    .name = "recursive",
+                    .type = "boolean",
+                    .description = "If true, delete the directory and everything inside it. Default: false.",
+                },
+            },
+            .required = &.{ "path", "cwd" },
+        },
+        .system_prompt = remove_file_tool_system_prompt,
+    },
+};
+
+/// Strip trailing separators so `C:\foo\` never reaches NT as a trailing-separator name.
+fn stripTrailingSeps(path: []const u8) []const u8 {
+    var end = path.len;
+    const floor: usize = floor: {
+        if (path.len >= 3 and std.ascii.isAlphabetic(path[0]) and path[1] == ':' and isSep(path[2])) break :floor 3;
+        if (path.len >= 2 and isSep(path[0]) and isSep(path[1])) break :floor 2;
+        break :floor 1;
+    };
+    while (end > floor and isSep(path[end - 1])) end -= 1;
+    return path[0..end];
+}
+
+/// Refusing to delete a filesystem root (`C:\`, `\`, `\\server\share`) with recursive=true would wipe the drive/share.
+fn isWindowsRoot(norm_path: []const u8) bool {
+    var rest: []const u8 = norm_path;
+    if (rest.len > 4 and (std.mem.startsWith(u8, rest, "\\\\?\\") or std.mem.startsWith(u8, rest, "\\\\.\\"))) {
+        rest = rest[4..];
+    }
+    // Drive root `X:\` / `X:/`, or current-drive root `\`.
+    if (rest.len == 3 and std.ascii.isAlphabetic(rest[0]) and rest[1] == ':' and isSep(rest[2])) return true;
+    if (rest.len == 1 and isSep(rest[0])) return true;
+    // UNC share root `\\server\share` (exactly two non-empty components).
+    if (norm_path.len >= 2 and isSep(norm_path[0]) and isSep(norm_path[1]) and
+        !std.mem.startsWith(u8, norm_path, "\\\\?\\") and !std.mem.startsWith(u8, norm_path, "\\\\.\\"))
+    {
+        const body = norm_path[2..];
+        var count: usize = 0;
+        var k: usize = 0;
+        var seg_start: usize = 0;
+        while (k <= body.len) : (k += 1) {
+            const at_end = k == body.len;
+            if (!at_end and !isSep(body[k])) continue;
+            if (k - seg_start > 0) {
+                count += 1;
+            } else {
+                return false; // empty segment -> not a clean share root
+            }
+            seg_start = k + 1;
+        }
+        if (count == 2) return true;
+    }
+    return false;
+}
+
+/// Check if path is a directory.
+fn isDirectory(io: std.Io, path: []const u8) bool {
+    _ = std.Io.Dir.cwd().openDir(io, path, .{}) catch return false;
+    return true;
+}
+
+/// Execute the remove_file tool - deletes a file or directory Returns an XML string with result
+pub fn executeRemoveFileToString(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    input: RemoveFileInput,
+) ![]const u8 {
+    if (input.path.len == 0) {
+        return xmlError(allocator, "", "path cannot be empty");
+    }
+
+    // Panic guard: reject malformed NT names BEFORE any syscall.
+    if (invalidPathReason(input.path)) |reason| {
+        return xmlError(allocator, input.path, reason);
+    }
+    const norm_path = stripTrailingSeps(input.path);
+    if (builtin.os.tag == .windows and isWindowsRoot(norm_path)) {
+        return xmlError(allocator, input.path, "refusing to delete filesystem root");
+    }
+
+    const path_exists = blk: {
+        std.Io.Dir.cwd().access(io, norm_path, .{}) catch {
+            break :blk false;
+        };
+        break :blk true;
+    };
+
+    if (!path_exists) {
+        return xmlError(allocator, input.path, "Path not found");
+    }
+
+    // Check if it's a directory by trying to open as dir
+    const is_directory = isDirectory(io, norm_path);
+
+    if (is_directory) {
+        // It's a directory
+        if (!input.recursive) {
+            return xmlError(allocator, input.path, "Path is a directory. Use recursive=true to delete directories with contents.");
+        }
+
+        // Recursive delete using deleteTree
+        std.Io.Dir.cwd().deleteTree(io, norm_path) catch {
+            return xmlError(allocator, input.path, "Failed to delete directory");
+        };
+
+        return try std.fmt.allocPrint(allocator,
+            \\<path>{s}</path>
+            \\<deleted>true</deleted>
+            \\<recursive>true</recursive>
+        , .{input.path});
+    }
+
+    // It's a file - delete it
+    std.Io.Dir.cwd().deleteFile(io, norm_path) catch {
+        return xmlError(allocator, input.path, "Failed to delete file");
+    };
+
+    return try std.fmt.allocPrint(allocator,
+        \\<path>{s}</path>
+        \\<deleted>true</deleted>
+    , .{input.path});
+}
+
+/// Generate error XML response
+pub fn xmlError(allocator: std.mem.Allocator, path: []const u8, error_msg: []const u8) []const u8 {
+    return std.fmt.allocPrint(allocator,
+        \\<path>{s}</path>
+        \\<deleted>false</deleted>
+        \\<error>{s}</error>
+    , .{ path, error_msg }) catch "<path></path><deleted>false</deleted><error>UnknownError</error>";
+}
+
+/// Generate error XML response for parse failures (no path available)
+pub fn xmlErrorEmpty(allocator: std.mem.Allocator, error_msg: []const u8) []const u8 {
+    return std.fmt.allocPrint(allocator,
+        \\<path></path>
+        \\<deleted>false</deleted>
+        \\<error>{s}</error>
+    , .{error_msg}) catch "<path></path><deleted>false</deleted><error>UnknownError</error>";
+}
+
+// --- Regression tests: malformed names must return error XML, never panic --- (Windows Threaded backend maps OBJECT_NAME_INVALID / INVALID_PARAMETER / …

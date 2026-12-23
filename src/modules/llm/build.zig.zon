@@ -1,0 +1,19 @@
+.{
+    .name = .llm,
+    .version = "0.0.0",
+    .fingerprint = 0x44c7d2189a587049,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        // The HTTP client (libcurl-backed). One module, `kabelweb`; this
+        // package reaches `kabelweb.client` and nothing else.
+        .kabelweb = .{
+            .url = "git+https://github.com/ginwa123/kabelweb.git#778adcb7bebd7361e89df756cd10837da905c7d5",
+            .hash = "kabelweb-0.0.0-vhZamyuvjwCVAtzIbppCx1T1kttG7Vdu5NGQc_UsOHJY",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
